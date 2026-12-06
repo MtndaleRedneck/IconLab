@@ -141,7 +141,7 @@ class MainActivity : ComponentActivity(), Actions {
     override fun setFeedbackText(t: String) { ui = ui.copy(feedbackText = t.take(3000)) }
     override fun sendFeedback() {
         if (ui.feedbackText.isBlank()) return
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Feedback.githubUrl(ui.feedbackText, Feedback.context(ui.version, this)))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        openLink(Feedback.githubUrl(ui.feedbackText, Feedback.context(ui.version, this)))
     }
     override fun setAccent(c: androidx.compose.ui.graphics.Color) {
         C.picked = c
@@ -151,9 +151,13 @@ class MainActivity : ComponentActivity(), Actions {
         Feel.vibrate = on
         getSharedPreferences("ui", MODE_PRIVATE).edit().putBoolean("vibrate", on).apply()
     }
+    private fun openLink(url: String) {
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        catch (e: android.content.ActivityNotFoundException) { Toast.makeText(this, "No app on this phone can open the link.", Toast.LENGTH_SHORT).show() }
+    }
     override fun openPrivateForm() {
         if (ui.feedbackText.isBlank()) { Toast.makeText(this, "Write your message first.", Toast.LENGTH_SHORT).show(); return }
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Feedback.formUrl(ui.feedbackText, Feedback.context(ui.version, this)))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        openLink(Feedback.formUrl(ui.feedbackText, Feedback.context(ui.version, this)))
     }
     override fun checkForUpdates() {
         if (ui.checking) return
