@@ -123,6 +123,12 @@ echo "$L $T $R $B" > "$OUT/widget-bounds.txt"
 echo "== 3. edit the pinned icon: Circle + Update icon =="
 ui tap desc="Icon Lab" clsrx=AppWidgetHostView || fail "widget tap"
 wait_for 20 has text="Update icon" || fail "edit screen not shown after tapping the widget"
+# regression: rotating while editing an already-pinned widget with no replacement picked
+# must keep the existing image, or Update cannot regenerate the widget
+adb shell settings put system user_rotation 1; sleep 4
+adb shell settings put system user_rotation 0; sleep 4
+wait_for 10 has text="Update icon" || fail "rotation while editing lost the edit session"
+echo "rotation while editing: session kept OK"
 adb shell input keyevent KEYCODE_ESCAPE; sleep 1
 wait_for 10 tap text="Circle" || fail "Circle tile not found"
 sleep 1
@@ -140,6 +146,12 @@ a = Image.open(f"{out}/before.png").convert("RGB")
 b = Image.open(f"{out}/home-after-update.png").convert("RGB")
 for name, im in (("before", a), ("after", b)):
     im.crop((L, T, R, B)).save(f"{out}/widget-{name}.png")
+from PIL import ImageStat
+sd = ImageStat.Stat(b.crop((L, T, R, B))).stddev
+print("after-crop stddev", sd)
+if max(sd) < 5:
+    print("after-crop is uniform: the update lost the image")
+    sys.exit(4)
 d = ImageChops.difference(a.crop((L, T, R, B)), b.crop((L, T, R, B)))
 changed = sum(1 for p in d.getdata() if sum(p) > 30)
 print("changed pixels", changed)
