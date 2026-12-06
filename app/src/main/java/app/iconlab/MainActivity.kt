@@ -67,8 +67,10 @@ class MainActivity : ComponentActivity(), Actions {
             ui = ui.copy(editingId = null, editThumb = null)
         }
         if (i?.action == Intent.ACTION_SEND) {
-            val u: Uri? = if (android.os.Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-            else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM)
+            val u: Uri? = (if (android.os.Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM))
+                ?: i.clipData?.let { if (it.itemCount > 0) it.getItemAt(0).uri else null }
+            android.util.Log.d("IconLab", "handle SEND, stream=" + (u?.toString() ?: "null"))
             if (u != null) load(u)
         }
     }
@@ -100,7 +102,7 @@ class MainActivity : ComponentActivity(), Actions {
             val s = minOf(bm.width, bm.height)
             val sq = Bitmap.createBitmap(bm, (bm.width - s) / 2, (bm.height - s) / 2, s, s)
             ui = ui.copy(image = sq, status = if (s < 400) "This image is only ${s}px, so it will look soft. Use a larger one." else if (bm.width != bm.height) "Image was center-cropped to a square." else null)
-        } catch (e: Exception) { ui = ui.copy(status = "Could not open that image.") }
+        } catch (e: Exception) { android.util.Log.w("IconLab", "load failed", e); ui = ui.copy(status = "Could not open that image.") }
     }
 
     /** Anti-aliased mask: clipPath edges are jagged, so cut the shape with an AA alpha mask. */
