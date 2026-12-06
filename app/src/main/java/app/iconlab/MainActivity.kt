@@ -232,7 +232,10 @@ class MainActivity : ComponentActivity(), Actions {
         save(pinned, IconWidget.pending(this))
         save(IconWidget.downscale(ui.image!!, minOf(ui.image!!.width, 1536)), IconWidget.pendingSrc(this))
         // Small preview: just the icon and its name at launcher size, no extra cell padding, so the launcher's prompt stays compact.
-        val preview = IconWidget.compose(this, pinned, ui.name, 56, 72, extraDp = 0)
+        val dens = resources.displayMetrics.density
+        val iconDp = IconWidget.launcherIconPx(this) / dens
+        // Canvas = launcher icon + 4dp gap + 18dp name line, plus 4dp on every side, so nothing clips.
+        val preview = IconWidget.compose(this, pinned, ui.name, Math.ceil(iconDp + 8.0).toInt(), Math.ceil(iconDp + 22.0 + 8.0).toInt(), extraDp = 0)
         if (android.os.Build.VERSION.SDK_INT >= 35) try {
             m.setWidgetPreview(ComponentName(this, IconWidget::class.java), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, preview)
         } catch (e: Exception) { }
