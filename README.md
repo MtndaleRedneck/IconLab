@@ -20,16 +20,7 @@ Android 8.0 (API 26) and up. You need a launcher that supports pinning widgets.
 
 ## Install
 
-Build it from source, see below. Signed builds are not published in this repository.
+There is no published APK; build it from source.
 
-## Build
-
-```
-./gradlew assembleDebug
-./gradlew testDebugUnitTest
-```
-
-Java 17 and the Android SDK (API 35) are required. CI also runs an emulator test (`scripts/emulator-test.sh`).
-
-## License
+More detail on design, privacy, and building is in [docs/details.md](docs/details.md).
 
