@@ -33,6 +33,15 @@ def center(n):
     l, t, r, b = bounds(n)
     return (l + r) // 2, (t + b) // 2
 
+def clickable_ancestor(root, n):
+    parent = {c: p for p in root.iter() for c in p}
+    cur = n
+    while cur is not None:
+        if cur.get("clickable") == "true":
+            return cur
+        cur = parent.get(cur)
+    return None
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     kw = {}
@@ -44,6 +53,18 @@ if __name__ == "__main__":
     ns = nodes(root, **kw)
     if cmd == "has":
         sys.exit(0 if ns else 1)
+    if cmd == "hasbtn":
+        ok = any((lambda a: a is not None and a.get("enabled") == "true")(clickable_ancestor(root, n)) for n in ns)
+        sys.exit(0 if ok else 1)
+    if cmd == "tapbtn":
+        for n in reversed(ns):
+            a = clickable_ancestor(root, n)
+            if a is not None and a.get("enabled") == "true":
+                x, y = center(a)
+                subprocess.run(["adb", "shell", "input", "tap", str(x), str(y)], check=True)
+                print(f"tap {x},{y} on enabled button for {n.get('text')}")
+                sys.exit(0)
+        sys.exit(1)
     if cmd == "count":
         print(len(ns)); sys.exit(0)
     if not ns:

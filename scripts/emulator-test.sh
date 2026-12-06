@@ -10,9 +10,9 @@ mkdir -p "$OUT"
 ui() { python3 scripts/ui.py "$@"; }
 fail() { echo "FAIL: $1"; adb exec-out screencap -p > "$OUT/fail.png" 2>/dev/null || true; adb shell cat /sdcard/ui.xml > "$OUT/fail-ui.xml" 2>/dev/null || true; adb logcat -d | grep -A25 'FATAL EXCEPTION' | head -40; exit 1; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
-wait_for() { # wait_for <seconds> <ui.py has args...>
+wait_for() { # wait_for <seconds> <ui.py command> [args...]
   local end=$(( $(date +%s) + $1 )); shift
-  while [ "$(date +%s)" -lt "$end" ]; do ui has "$@" && return 0; sleep 1; done; return 1
+  while [ "$(date +%s)" -lt "$end" ]; do ui "$@" && return 0; sleep 1; done; return 1
 }
 launch() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
 
@@ -23,7 +23,7 @@ adb logcat -c
 
 echo "== 1. name field resets on every open =="
 launch
-wait_for 30 text="Choose an image" || fail "app did not show the empty state"
+wait_for 30 has text="Choose an image" || fail "app did not show the empty state"
 ui has text="No name" || fail "name field not empty on first open"
 ui tap cls=android.widget.EditText || fail "no name field to tap"
 sleep 1
@@ -33,7 +33,7 @@ ui has text=Zed || fail "typed name not shown"
 shot name-typed
 adb shell am force-stop $PKG; sleep 1
 launch
-wait_for 30 text="Choose an image" || fail "app did not reopen"
+wait_for 30 has text="Choose an image" || fail "app did not reopen"
 ui has text=Zed && fail "name survived a cold restart"
 ui has text="No name" || fail "name field not empty after cold restart"
 echo "cold restart: name reset OK"
@@ -52,10 +52,10 @@ ID=$(adb shell content query --uri content://media/external/images/media --proje
 [ -n "$ID" ] && adb shell "content write --uri content://media/external/images/media/$ID < /data/local/tmp/iconlab-test.png"
 [ -n "$ID" ] || fail "test image not in MediaStore"
 adb shell am start -a android.intent.action.SEND -t image/png -n $PKG/.MainActivity --grant-read-uri-permission --eu android.intent.extra.STREAM "content://media/external/images/media/$ID" >/dev/null
-wait_for 20 text="Add to home screen" || fail "pin button not shown"
+wait_for 30 hasbtn text="Add to home screen" || { adb logcat -d -s IconLab:D AndroidRuntime:E | tail -30; fail "image did not load (add button stayed disabled)"; }
 sleep 2
 shot image-loaded
-ui tap text="Add to home screen" last=1 || fail "pin button tap"
+ui tapbtn text="Add to home screen" || fail "pin button tap"
 sleep 4
 shot launcher-prompt
 adb shell cat /sdcard/ui.xml | tr '<' '\n' | grep -o 'text="[^"]*"' | head -20 | tee "$OUT/prompt-texts.txt"
@@ -85,7 +85,7 @@ echo "$L $T $R $B" > "$OUT/widget-bounds.txt"
 
 echo "== 3. edit the pinned icon: Circle + Update icon =="
 ui tap cls=android.appwidget.AppWidgetHostView pkg=com.google.android.apps.nexuslauncher || fail "widget tap"
-wait_for 20 text="Update icon" || fail "edit screen not shown after tapping the widget"
+wait_for 20 has text="Update icon" || fail "edit screen not shown after tapping the widget"
 ui tap text="Circle" || fail "Circle tile not found"
 sleep 1
 shot edit-circle
