@@ -36,7 +36,32 @@ class MainActivity : ComponentActivity(), Actions {
             for (id in am.getAppWidgetIds(ComponentName(this, IconWidget::class.java))) am.updateAppWidget(id, IconWidget.views(this, id))
         } catch (e: Exception) { }
         handle(intent)
+        if (b != null) {
+            // Restore the in-progress session after a configuration change (rotation).
+            val imgPath = b.getString("session_img")
+            val img = if (imgPath != null) BitmapFactory.decodeFile(imgPath) else null
+            ui = ui.copy(
+                image = img ?: ui.image,
+                shape = runCatching { IconShape.valueOf(b.getString("shape", ui.shape.name)!!) }.getOrDefault(ui.shape),
+                zoom = b.getFloat("zoom", ui.zoom),
+                name = b.getString("name") ?: ui.name,
+                editingId = b.getInt("editingId", -1).takeIf { it > 0 } ?: ui.editingId
+            )
+        }
         setContent { IconLabTheme { IconLabScreen(ui, this) } }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        ui.image?.let {
+            val f = File(cacheDir, "session.png")
+            runCatching { FileOutputStream(f).use { o -> it.compress(Bitmap.CompressFormat.PNG, 100, o) } }
+            outState.putString("session_img", f.path)
+        }
+        outState.putString("name", ui.name)
+        outState.putString("shape", ui.shape.name)
+        outState.putFloat("zoom", ui.zoom)
+        outState.putInt("editingId", ui.editingId ?: -1)
     }
 
     // Coming back to the app from the home screen counts as opening it again: the name starts empty.
