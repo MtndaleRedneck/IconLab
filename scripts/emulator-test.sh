@@ -53,6 +53,24 @@ launch; sleep 3
 if ui has text=Zed; then fail "name survived a warm reopen from the launcher"; fi
 echo "warm reopen: name reset OK"
 
+echo "== 1b. Settings and Feedback screens =="
+adb shell input keyevent KEYCODE_ESCAPE; sleep 1
+ui tap desc="Settings" || fail "Settings gear not found"
+wait_for 10 has text="Accent color" || fail "Settings did not open"
+sleep 1
+shot settings
+ui has text="Feel" && fail "separate Feel box still on Settings"
+ui has text="Vibrate on press: On" || ui has text="Vibrate on press: Off" || fail "Vibrate button missing"
+ui tap text="Send feedback, report a bug, or suggest a feature" || fail "Feedback row not found"
+# rapid frames right after tapping, to see whether the screen jumps while opening
+for f in 1 2 3 4 5; do adb exec-out screencap -p > "$OUT/feedback-open-$f.png"; done
+wait_for 10 has text="Your message" || fail "Feedback did not open"
+sleep 2
+shot feedback-settled
+adb shell input keyevent KEYCODE_BACK; sleep 1
+adb shell input keyevent KEYCODE_BACK; sleep 1
+wait_for 10 has text="Choose an image" || fail "did not return to the main screen"
+
 echo "== 2. share an image, open the add-to-home prompt =="
 python3 scripts/pngmaker.py "$OUT/test.png"
 adb push "$OUT/test.png" /data/local/tmp/iconlab-test.png >/dev/null

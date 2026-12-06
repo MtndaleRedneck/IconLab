@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -286,6 +288,7 @@ fun HeaderTile(label: String, onClick: () -> Unit, content: @Composable () -> Un
     val tap = rememberTap()
     Box(
         Modifier.size(40.dp).clip(RoundedCornerShape((32f / 3f).dp)).background(C.HeaderBtn)
+            .semantics { contentDescription = label }
             .clickable(onClickLabel = label, role = Role.Button) { tap(); onClick() },
         contentAlignment = Alignment.Center
     ) { content() }
