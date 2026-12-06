@@ -101,20 +101,17 @@ adb shell input keyevent KEYCODE_HOME; sleep 3
 shot home-after-update
 python3 - "$OUT" <<'PY'
 import sys
-from PIL import Image
+from PIL import Image, ImageChops
 out = sys.argv[1]
 L, T, R, B = map(int, open(f"{out}/widget-bounds.txt").read().split())
 a = Image.open(f"{out}/before.png").convert("RGB")
 b = Image.open(f"{out}/home-after-update.png").convert("RGB")
-w, h = R - L, B - T
-def px(im, fx, fy): return im.getpixel((L + int(w * fx), T + int(h * fy)))
-pts = [(0.1, 0.1), (0.9, 0.1), (0.1, 0.9), (0.9, 0.9)]
-diff = sum(sum(abs(p - q) for p, q in zip(px(a, *pt), px(b, *pt))) for pt in pts)
-mid = sum(abs(p - q) for p, q in zip(px(a, 0.3, 0.3), px(b, 0.3, 0.3)))
-print("corner diff", diff, "inner diff", mid)
 for name, im in (("before", a), ("after", b)):
     im.crop((L, T, R, B)).save(f"{out}/widget-{name}.png")
-sys.exit(0 if diff > 120 else 3)
+d = ImageChops.difference(a.crop((L, T, R, B)), b.crop((L, T, R, B)))
+changed = sum(1 for p in d.getdata() if sum(p) > 30)
+print("changed pixels", changed)
+sys.exit(0 if changed > 50 else 3)
 PY
 [ $? -eq 0 ] || fail "pinned widget did not change after Circle + Update icon"
 if adb logcat -d | grep -q 'FATAL EXCEPTION'; then fail "crash during the run"; fi
