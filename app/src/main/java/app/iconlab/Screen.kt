@@ -294,7 +294,7 @@ fun HeaderTile(label: String, onClick: () -> Unit, content: @Composable () -> Un
 @Composable
 fun ImageCard(s: UiState, a: Actions, modifier: Modifier = Modifier) {
     val tap = rememberTap()
-    SectionCard(if (s.editingId != null) "Editing pinned icon" else "Your image", modifier, trailing = { if (s.image != null || s.editingId != null) Box(Modifier.offset(x = 12.dp)) { TextAction("Change") { a.pick() } } }) {
+    SectionCard("Your image", modifier, trailing = { if (s.image != null || s.editingId != null) Box(Modifier.offset(x = 12.dp)) { TextAction("Change") { a.pick() } } }) {
         Box(
             Modifier.fillMaxWidth().weight(1f).heightIn(min = 120.dp).clip(RoundedCornerShape(18.dp)).background(C.Bg)
                 .clickable { tap(); a.pick() },
@@ -350,6 +350,7 @@ fun NameCard(s: UiState, a: Actions) {
     SectionCard("Name") {
         BasicTextField(
             value = s.name, onValueChange = a::setName, singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words),
             textStyle = T.Body, cursorBrush = SolidColor(C.Accent),
             decorationBox = { inner ->
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.Raised).padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -373,12 +374,19 @@ fun IconLabScreen(s: UiState, a: Actions, initialScroll: Int = 0) {
                 .padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                HeaderTile("Settings", a::openSettings) { GlyphIcon(Glyph.GEAR, C.Text, 24.dp) }
+            Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Icon Lab", style = T.Heading.copy(fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), modifier = Modifier.weight(1f))
+                HeaderTile("Settings", a::openSettings) { GlyphIcon(Glyph.GEAR, C.Accent, 24.dp) }
             }
             ImageCard(s, a, Modifier.weight(1f))
             NameCard(s, a)
             PrimaryButton(if (s.editingId != null) "Update icon" else "Add to home screen", s.image != null || s.editingId != null, Modifier.fillMaxWidth()) { a.submit() }
+            Box(Modifier.fillMaxWidth().height(32.dp), contentAlignment = Alignment.CenterEnd) {
+                Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
+                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_background), null, Modifier.fillMaxSize())
+                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize())
+                }
+            }
         }
         if (s.status != null) {
             LaunchedEffect(s.status) { kotlinx.coroutines.delay(4500); a.dismissStatus() }

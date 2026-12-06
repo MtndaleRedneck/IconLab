@@ -66,13 +66,13 @@ class IconWidget : AppWidgetProvider() {
         }
 
         /** Whole-cell bitmap. Icon drawn at the size the launcher draws its own icons. */
-        fun compose(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int): RemoteViews {
+        fun compose(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int, extraDp: Int = 80): RemoteViews {
             val v = RemoteViews(c.packageName, R.layout.widget)
             val d = c.resources.displayMetrics.density
             val wdp = if (minWdp > 0) minWdp else 74
             val hdp = if (minHdp > 0) minHdp else 90
-            val cw = (((wdp + 80) * d).toInt() and 1.inv()).coerceAtLeast(2)
-            val ch = (((hdp + 80) * d).toInt() and 1.inv()).coerceAtLeast(2)
+            val cw = (((wdp + extraDp) * d).toInt() and 1.inv()).coerceAtLeast(2)
+            val ch = (((hdp + extraDp) * d).toInt() and 1.inv()).coerceAtLeast(2)
             if (icon != null) {
                 val out = android.graphics.Bitmap.createBitmap(cw, ch, android.graphics.Bitmap.Config.ARGB_8888)
                 // No density: the host must not rescale these pixels.

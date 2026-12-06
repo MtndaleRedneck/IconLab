@@ -74,16 +74,13 @@ private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 @Composable
 fun SettingsScreen(s: UiState, a: Actions) {
     val tap = rememberTap()
+    val view = androidx.compose.ui.platform.LocalView.current
     Column(
         Modifier.fillMaxSize().background(C.Bg).windowInsetsPadding(WindowInsets.systemBars)
             .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Header("Settings", a::back)
-
-        SectionCard("Feel") {
-            ToggleRow("Vibrate on press", Feel.vibrate) { a.setVibrate(it) }
-        }
 
         SectionCard("Accent color") {
             AccentSwatches.chunked(4).forEach { row ->
@@ -105,6 +102,12 @@ fun SettingsScreen(s: UiState, a: Actions) {
                         }
                     }
                 }
+            }
+            Spacer(Modifier.height(8.dp))
+            SettingsButton(if (Feel.vibrate) "Vibrate on press: On" else "Vibrate on press: Off") {
+                val next = !Feel.vibrate
+                a.setVibrate(next)
+                if (next) view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
             }
         }
 
@@ -145,7 +148,6 @@ fun FeedbackScreen(s: UiState, a: Actions) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Header("Feedback", a::back)
-        Spacer(Modifier.height(4.dp))
 
         SectionCard("") {
             Text("Tell us what is on your mind: a bug, an idea, or general feedback. Reports may become public issues on GitHub, so leave out personal details.", style = T.Caption.copy(fontSize = 13.sp, lineHeight = 18.sp))
