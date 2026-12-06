@@ -19,7 +19,7 @@ launch() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/
 [ -f "$APK" ] || fail "debug APK missing"
 adb shell settings put global hide_error_dialogs 1
 adb install -r "$APK" >/dev/null || fail "install"
-adb shell appops set app.iconlab READ_MEDIA_IMAGES allow >/dev/null 2>&1 || true
+adb shell pm grant app.iconlab android.permission.READ_MEDIA_IMAGES || fail "pm grant"
 adb logcat -c
 
 echo "== 1. name field resets on every open =="
