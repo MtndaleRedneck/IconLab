@@ -83,29 +83,40 @@ class ScreenshotTest {
             var partial = 0
             for (y in 0 until n) for (x in 0 until n) { val a = Color.alpha(m.getPixel(x, y)); if (a in 20..235) partial++ }
             if (sh != IconShape.SQUARE) org.junit.Assert.assertTrue("$sh edge has anti-aliased pixels", partial > 200)
-            if (sh == IconShape.ROUNDED || sh == IconShape.SQUARE || sh == IconShape.CIRCLE || sh == IconShape.SQUIRCLE) {
-                var worst = 0
-                for (y in 0 until n) for (x in 0 until n) {
-                    val a = Color.alpha(m.getPixel(x, y))
-                    worst = maxOf(worst, Math.abs(a - Color.alpha(m.getPixel(n - 1 - x, y))), Math.abs(a - Color.alpha(m.getPixel(x, n - 1 - y))))
-                }
-                java.io.File("build/reports/paparazzi").also { it.mkdirs() }.resolve("mask-report.txt").appendText("$sh worstAlphaDiff=$worst partial=$partial\n")
-                org.junit.Assert.assertTrue("$sh must be mirror-symmetric top/bottom and left/right (worst alpha diff $worst)", worst <= 90)
+            if (sh == IconShape.TEARDROP) continue
+            // Coverage per row and per column must mirror: row r equals row n-1-r, column c equals column n-1-c, within 1.5 px of coverage.
+            val rows = LongArray(n); val cols = LongArray(n)
+            for (y in 0 until n) for (x in 0 until n) { val a = Color.alpha(m.getPixel(x, y)).toLong(); rows[y] += a; cols[x] += a }
+            var worst = 0L
+            for (i in 0 until n) worst = maxOf(worst, Math.abs(rows[i] - rows[n - 1 - i]), Math.abs(cols[i] - cols[n - 1 - i]))
+            org.junit.Assert.assertTrue("$sh mirror error ${worst / 255.0} px of coverage", worst <= (1.5 * 255).toLong())
+            // Four corner blocks (a quarter each) hold the same coverage within 0.5 percent.
+            val h = n / 2; val q = LongArray(4)
+            for (y in 0 until n) for (x in 0 until n) q[(if (y < h) 0 else 2) + (if (x < h) 0 else 1)] += Color.alpha(m.getPixel(x, y)).toLong()
+            val hi = q.max().toDouble(); val lo = q.min().toDouble()
+            org.junit.Assert.assertTrue("$sh corner blocks differ ${(hi - lo) / hi * 100}%", (hi - lo) / hi <= 0.005)
+            if (sh == IconShape.ROUNDED) {
+                // Explicit Rounded check: the top-left corner pixel is empty and the same at all four corners, and the edge midpoints are full.
+                val corners = listOf(m.getPixel(2, 2), m.getPixel(n - 3, 2), m.getPixel(2, n - 3), m.getPixel(n - 3, n - 3)).map { Color.alpha(it) }
+                org.junit.Assert.assertTrue("Rounded corner pixels $corners", corners.all { it < 10 })
+                org.junit.Assert.assertTrue("Rounded edge midpoints", listOf(m.getPixel(n / 2, 1), m.getPixel(n / 2, n - 2), m.getPixel(1, n / 2), m.getPixel(n - 2, n / 2)).all { Color.alpha(it) > 245 })
             }
         }
     }
 
-    @Test fun samsungPreviewIsSmallInItsBox() {
+    @Test fun samsungPreviewSizeOnEveryScreen() {
         val ctx = paparazzi.context
         val icon = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888).also { Canvas(it).drawColor(0xFF2AA198.toInt()) }
-        val px = (IconWidget.launcherIconPx(ctx) * 2f / 0.28f).toInt() and 1.inv()
-        val big = IconWidget.composeBitmap(ctx, icon, "Icon", 0, 0, extraDp = 0, scale = 2f, fixedCanvasPx = px)!!
-        // the opaque part must be about 28% of the canvas width and centered horizontally
-        var x0 = big.width; var x1 = -1
-        for (y in 0 until big.height step 4) for (x in 0 until big.width) if (Color.alpha(big.getPixel(x, y)) > 200 && Color.green(big.getPixel(x, y)) > 120) { if (x < x0) x0 = x; if (x > x1) x1 = x }
-        val frac = (x1 - x0 + 1).toFloat() / big.width
-        org.junit.Assert.assertTrue("icon is $frac of preview width", frac in 0.24f..0.32f)
-        org.junit.Assert.assertTrue("preview stays under 1500px (${big.width})", big.width <= 1500)
+        // screen widths 1080, 1440 (S22 Ultra class), 1600 and 2160 px; launcherIconPx is 127.4/746 of the width
+        for (w in listOf(1080, 1440, 1600, 2160)) {
+            val base = (w * 127.4f / 746f).toInt()
+            val big = IconWidget.bigPreviewBitmap(ctx, icon, "Icon", base)!!
+            org.junit.Assert.assertTrue("width $w: preview ${big.width} px must be at most ${IconWidget.MAX_BIG_PREVIEW_PX}", big.width <= IconWidget.MAX_BIG_PREVIEW_PX && big.height <= IconWidget.MAX_BIG_PREVIEW_PX)
+            var x0 = big.width; var x1 = -1
+            for (y in 0 until big.height step 4) for (x in 0 until big.width) if (Color.alpha(big.getPixel(x, y)) > 200 && Color.green(big.getPixel(x, y)) > 120) { if (x < x0) x0 = x; if (x > x1) x1 = x }
+            val frac = (x1 - x0 + 1).toFloat() / big.width
+            org.junit.Assert.assertTrue("width $w: icon is $frac of the preview width", frac in 0.26f..0.30f)
+        }
     }
 
     // Light picture with a dark center: light corners on every side, so any shape difference shows on all four corners.
@@ -128,8 +139,7 @@ class ScreenshotTest {
         val icon = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888).also { val c = Canvas(it); c.drawColor(0xFF1AA6B7.toInt()); c.drawCircle(512f, 512f, 250f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }) }
         val shaped = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888)
         shaped.let { s -> val c = Canvas(s); c.drawBitmap(icon, 0f, 0f, null); val m = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888); Canvas(m).drawPath(maskPath(IconShape.SQUIRCLE, 0f, 0f, 1024f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }); c.drawBitmap(m, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }) }
-        val px = (IconWidget.launcherIconPx(ctx) * 2f / 0.28f).toInt() and 1.inv()
-        val big = IconWidget.composeBitmap(ctx, shaped, "Icon", 0, 0, extraDp = 0, scale = 2f, fixedCanvasPx = px)!!
+        val big = IconWidget.bigPreviewBitmap(ctx, shaped, "Icon")!!
         val dens = ctx.resources.displayMetrics.density
         val stock = IconWidget.composeBitmap(ctx, shaped, "Icon", Math.ceil(IconWidget.launcherIconPx(ctx) / dens + 8.0).toInt(), Math.ceil(IconWidget.launcherIconPx(ctx) / dens + 30.0).toInt(), extraDp = 0)!!
         IconLabTheme {

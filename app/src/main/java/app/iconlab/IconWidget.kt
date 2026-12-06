@@ -85,7 +85,7 @@ class IconWidget : AppWidgetProvider() {
             return v
         }
 
-        fun composeBitmap(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int, extraDp: Int = 80, scale: Float = 1f, fixedCanvasPx: Int = 0): android.graphics.Bitmap? {
+        fun composeBitmap(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int, extraDp: Int = 80, scale: Float = 1f, fixedCanvasPx: Int = 0, basePx: Int = launcherIconPx(c)): android.graphics.Bitmap? {
             var result: android.graphics.Bitmap? = null
             val d = c.resources.displayMetrics.density
             val wdp = if (minWdp > 0) minWdp else 74
@@ -98,25 +98,39 @@ class IconWidget : AppWidgetProvider() {
                 out.density = android.graphics.Bitmap.DENSITY_NONE
                 val cv = android.graphics.Canvas(out)
                 // The icon never exceeds the cell the launcher gave the widget: it shrinks to fit instead of being cut at the sides.
-                val vis = (launcherIconPx(c) * scale).toInt().let { v -> if (minWdp > 0 && fixedCanvasPx == 0) minOf(v, (minWdp * d).toInt() - 2) else v }.coerceAtLeast(8)
-                val d = d * scale
-                val labelH = (18 * d)
-                val block = vis + 4 * d + labelH
+                val vis = (basePx * scale).toInt().let { v -> if (minWdp > 0 && fixedCanvasPx == 0) minOf(v, (minWdp * d).toInt() - 2) else v }.coerceAtLeast(8)
+                val ds = d * scale
+                val labelH = (18 * ds)
+                val block = vis + 4 * ds + labelH
                 val top = Math.round(((ch - block) / 2f).coerceAtLeast(0f)).toFloat()
                 val left = Math.round((cw - vis) / 2f).toFloat()
                 val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
                 cv.drawBitmap(downscale(icon, vis), null, android.graphics.RectF(left, top, left + vis, top + vis), p)
                 if (label.isNotBlank()) {
                     val tp = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                        color = android.graphics.Color.WHITE; textSize = 13.2f * d
-                        setShadowLayer(3 * d, 0f, 0f, 0x99000000.toInt())
+                        color = android.graphics.Color.WHITE; textSize = 13.2f * ds
+                        setShadowLayer(3 * ds, 0f, 0f, 0x99000000.toInt())
                     }
-                    val t = android.text.TextUtils.ellipsize(label, tp, cw - 4 * d, android.text.TextUtils.TruncateAt.END).toString()
-                    cv.drawText(t, (cw - tp.measureText(t)) / 2f, top + vis + 4 * d + 13.2f * d, tp)
+                    val t = android.text.TextUtils.ellipsize(label, tp, cw - 4 * ds, android.text.TextUtils.TruncateAt.END).toString()
+                    cv.drawText(t, (cw - tp.measureText(t)) / 2f, top + vis + 4 * ds + 13.2f * ds, tp)
                 }
                 result = out
             }
             return result
+        }
+
+        /** Largest side of the big (Samsung) add-to-home preview bitmap, enforced here for every screen size. */
+        const val MAX_BIG_PREVIEW_PX = 1500
+
+        /** Canvas side and icon scale for the big preview: icon is 28% of the canvas, canvas at most MAX_BIG_PREVIEW_PX. */
+        fun bigPreviewGeometry(basePx: Int): Pair<Int, Float> {
+            val canvas = (minOf(MAX_BIG_PREVIEW_PX.toFloat(), basePx * 2f / 0.28f).toInt()) and 1.inv()
+            return canvas to (canvas * 0.28f / basePx)
+        }
+
+        fun bigPreviewBitmap(c: Context, icon: android.graphics.Bitmap?, label: String, basePx: Int = launcherIconPx(c)): android.graphics.Bitmap? {
+            val (canvas, scale) = bigPreviewGeometry(basePx)
+            return composeBitmap(c, icon, label, 0, 0, extraDp = 0, scale = scale, fixedCanvasPx = canvas, basePx = basePx)
         }
 
         /**

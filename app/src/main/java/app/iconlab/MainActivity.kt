@@ -10,6 +10,7 @@ import android.content.pm.ShortcutManager
 import android.graphics.*
 import android.graphics.drawable.Icon
 import android.net.Uri
+import android.widget.RemoteViews
 import android.widget.Toast
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -238,7 +239,7 @@ class MainActivity : ComponentActivity(), Actions {
         // Samsung's "Add to Home screen?" dialog scales the preview up to fill its box, so the icon is drawn small inside a
         // large transparent square (about 28% of its width) at double resolution: it then shows small and stays sharp.
         val big = android.os.Build.MANUFACTURER.equals("samsung", ignoreCase = true) || prefs().getBoolean("force_big_preview", false)
-        val preview = if (big) IconWidget.compose(this, pinned, ui.name, 0, 0, extraDp = 0, layoutRes = R.layout.widget_preview, scale = 2f, fixedCanvasPx = (IconWidget.launcherIconPx(this) * 2f / 0.28f).toInt() and 1.inv())
+        val preview = if (big) RemoteViews(packageName, R.layout.widget_preview).also { v -> IconWidget.bigPreviewBitmap(this, pinned, ui.name)?.let { v.setImageViewBitmap(R.id.img, it) } }
             else IconWidget.compose(this, pinned, ui.name, Math.ceil(iconDp + 8.0).toInt(), Math.ceil(iconDp + 22.0 + 8.0).toInt(), extraDp = 0, layoutRes = R.layout.widget_preview)
         if (android.os.Build.VERSION.SDK_INT >= 35) try {
             m.setWidgetPreview(ComponentName(this, IconWidget::class.java), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, preview)
