@@ -70,7 +70,6 @@ class MainActivity : ComponentActivity(), Actions {
             val u: Uri? = (if (android.os.Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
                 else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM))
                 ?: i.clipData?.let { if (it.itemCount > 0) it.getItemAt(0).uri else null }
-            android.util.Log.d("IconLab", "handle SEND, stream=" + (u?.toString() ?: "null"))
             if (u != null) load(u)
         }
     }
