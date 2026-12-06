@@ -49,10 +49,14 @@ python3 scripts/pngmaker.py "$OUT/test.png"
 adb push "$OUT/test.png" /data/local/tmp/iconlab-test.png >/dev/null
 adb shell content insert --uri content://media/external/images/media --bind _display_name:s:iconlab-test.png --bind mime_type:s:image/png --bind relative_path:s:Pictures >/dev/null
 ID=$(adb shell content query --uri content://media/external/images/media --projection _id:_display_name | tr -d '\r' | grep iconlab-test | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -1)
-[ -n "$ID" ] && adb shell "content write --uri content://media/external/images/media/$ID < /data/local/tmp/iconlab-test.png"
 [ -n "$ID" ] || fail "test image not in MediaStore"
+adb shell "content write --uri content://media/external/images/media/$ID < /data/local/tmp/iconlab-test.png" || fail "content write failed"
+adb shell content update --uri content://media/external/images/media/$ID --bind is_pending:i:0 >/dev/null
+SIZE=$(adb shell content query --uri content://media/external/images/media/$ID --projection _size | tr -d '\r' | sed -n 's/.*_size=\([0-9]*\).*/\1/p' | head -1)
+echo "MediaStore row id=$ID size=$SIZE"
+[ "${SIZE:-0}" -gt 0 ] || fail "test image is empty in MediaStore"
 adb shell am start -a android.intent.action.SEND -t image/png -n $PKG/.MainActivity --grant-read-uri-permission --eu android.intent.extra.STREAM "content://media/external/images/media/$ID" >/dev/null
-wait_for 30 hasbtn text="Add to home screen" || { adb logcat -d -s IconLab:D AndroidRuntime:E | tail -30; fail "image did not load (add button stayed disabled)"; }
+wait_for 30 hasbtn text="Add to home screen" || { adb logcat -d -s IconLab:D AndroidRuntime:E | tail -60; fail "image did not load (add button stayed disabled)"; }
 sleep 2
 shot image-loaded
 ui tapbtn text="Add to home screen" || fail "pin button tap"
