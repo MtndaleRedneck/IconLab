@@ -37,7 +37,7 @@ h1{font-size:34px;font-weight:700;letter-spacing:.2px}
 <script>
 // Point each button at the newest matching file on GitHub Releases; the links above work without this.
 (function(){var rules=[{"id": "dl-and", "re": "\\.apk$"}];
-fetch("https://api.github.com/repos/MtndaleRedneck/IconLab/releases?per_page=30").then(function(r){return r.json();}).then(function(rels){
+fetch("https://api.github.com/repos/"+location.hostname.split(".")[0]+"/"+location.pathname.split("/")[1]+"/releases?per_page=30").then(function(r){return r.json();}).then(function(rels){
  rules.forEach(function(rule){var re=new RegExp(rule.re,"i");
   for(var i=0;i<rels.length;i++){var rel=rels[i];if(rel.draft||rel.prerelease)continue;
    var a=(rel.assets||[]).find(function(x){return re.test(x.name);});
