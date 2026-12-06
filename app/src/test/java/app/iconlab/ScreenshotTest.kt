@@ -7,7 +7,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class ScreenshotTest {
-    // Ezzy's phone: Galaxy S22 Ultra at its default 1080x2316 screen, 480 dpi (360x772 dp, the width BingeMote reports on his phone).
+    // Reference phone: 1080x2316 screen at 480 dpi (360x772 dp).
     @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 1080, screenHeight = 2316, xdpi = 480, ydpi = 480, density = com.android.resources.Density(480)))
 
     private fun art(): Bitmap {
