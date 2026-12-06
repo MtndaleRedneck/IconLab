@@ -119,7 +119,8 @@ if [ -z "$PINNED" ]; then
 fi
 adb shell input keyevent KEYCODE_HOME; sleep 2
 shot home-after-pin
-if ! ui has desc="Icon Lab" clsrx=AppWidgetHostView 2>/dev/null; then
+if ! wait_for 20 has desc="Icon Lab" clsrx=AppWidgetHostView 2>/dev/null; then
+  shot quarantine-no-widget; adb shell cat /sdcard/ui.xml > "$OUT/quarantine-ui.xml" 2>/dev/null || true
   echo "::warning title=PIN LANE QUARANTINED::Widget not on the home screen after the pin sheet completed. Pin, editing-rotation and Circle/Update checks were NOT run in this job."
   [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "### QUARANTINED: widget missing after pin sheet completed, run attempt ${GITHUB_RUN_ATTEMPT:-local}. Pin/editing-rotation/Circle+Update did NOT run. Not release evidence." >> "$GITHUB_STEP_SUMMARY"
   echo "QUARANTINED (run attempt ${GITHUB_RUN_ATTEMPT:-local}): widget missing after the pin sheet completed."
