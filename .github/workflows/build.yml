@@ -27,6 +27,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@d9c87d481d55275bb5441eef3fe0e46805f9ef70 # v3.5.0
       - name: Build and unit tests
         run: ./gradlew --no-daemon assembleDebug testDebugUnitTest
+      - name: Upload screen renders
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: screen-renders
+          path: app/build/reports/paparazzi/
+          retention-days: 1
+          if-no-files-found: ignore
 
   emulator:
     runs-on: ubuntu-latest
