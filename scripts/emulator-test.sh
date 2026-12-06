@@ -91,8 +91,11 @@ AX=$((SW * 69 / 100)); AY=$((SH * 95 / 100))
 echo "sheet Add button position: $AX,$AY (screen ${SW}x${SH})"
 for try in 1 2 3 4 5 6; do
   ui has rx="Touch & hold" 2>/dev/null && SHEET_SEEN=1
-  adb shell input tap $AX $AY
+  if [ $((try % 2)) -eq 1 ]; then adb shell input tap $AX $AY; else adb shell input swipe $AX $AY $AX $AY 200; fi
   sleep 6
+  echo "--- try $try diagnostics ---"
+  adb shell dumpsys appwidget 2>/dev/null | grep -i 'iconlab\|icon lab\|provider\|host' | head -12 || true
+  adb logcat -d -t 400 2>/dev/null | grep -i 'pinapp\|requestPin\|AppWidget\|iconlab' | tail -8 | cut -c1-220 || true
   adb shell input keyevent KEYCODE_HOME; sleep 4
   # the sheet's own preview is also an Icon Lab widget view, so a single hit can be a ghost of the
   # closing sheet: count the pin only when the widget is still on the home screen 4s later
