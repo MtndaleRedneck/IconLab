@@ -8,7 +8,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -40,14 +42,47 @@ private fun SettingsButton(text: String, enabled: Boolean = true, onClick: () ->
  * Settings, in the BingeMote/BumpLog pattern: one card per section, Feedback card, and the Updates card at the very
  * bottom with the version inside it. The update check itself runs on every open, with no switch.
  */
+/** BingeMote's settings toggle: track 52x32dp, 16dp radius; ON crossfades gray into the accent ombre; 24dp thumb with 4dp margins. */
+@Composable
+fun SettingToggle(checked: Boolean) {
+    val fade by androidx.compose.animation.core.animateFloatAsState(if (checked) 1f else 0f, androidx.compose.animation.core.tween(190, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "track")
+    val thumbPad by androidx.compose.animation.core.animateDpAsState(if (checked) 24.dp else 4.dp, androidx.compose.animation.core.tween(190, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "thumb")
+    Box(Modifier.width(52.dp).height(32.dp).clip(RoundedCornerShape(16.dp)).background(C.TrackGray)) {
+        Box(Modifier.fillMaxSize().alpha(fade).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(C.AccentTop, C.Accent))))
+        Box(Modifier.padding(start = thumbPad, top = 4.dp).size(24.dp).clip(CircleShape).background(if (checked) C.ThumbDark else C.Text))
+    }
+}
+
+/** Whole row toggles. The Vibrate toggle ticks once when turned ON and stays silent when turned OFF. */
+@Composable
+private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 32.dp)
+            .toggleable(value = checked, role = Role.Switch) { next ->
+                if (next) view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                onChange(next)
+            }.padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = T.Body.copy(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), modifier = Modifier.weight(1f))
+        SettingToggle(checked)
+    }
+}
+
 @Composable
 fun SettingsScreen(s: UiState, a: Actions) {
+    val tap = rememberTap()
     Column(
         Modifier.fillMaxSize().background(C.Bg).windowInsetsPadding(WindowInsets.systemBars)
             .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Header("Settings", a::back)
+
+        SectionCard("Feel") {
+            ToggleRow("Vibrate on press", Feel.vibrate) { a.setVibrate(it) }
+        }
 
         SectionCard("Accent color") {
             AccentSwatches.chunked(4).forEach { row ->
@@ -58,7 +93,7 @@ fun SettingsScreen(s: UiState, a: Actions) {
                             Box(
                                 Modifier.size(48.dp).clip(CircleShape)
                                     .semantics { contentDescription = "Accent color, $name"; selected = on }
-                                    .clickable(role = Role.RadioButton) { a.setAccent(col) },
+                                    .clickable(role = Role.RadioButton) { tap(); a.setAccent(col) },
                                 contentAlignment = Alignment.Center
                             ) {
                                 // Selected: a ring with a gap, then a smaller swatch, so the ring never sits on the swatch edge.
@@ -74,7 +109,7 @@ fun SettingsScreen(s: UiState, a: Actions) {
 
         SectionCard("Feedback & bugs") {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { a.openFeedbackPage() },
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { tap(); a.openFeedbackPage() },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Send feedback, report a bug, or suggest a feature", style = T.BodyStrong.copy(fontSize = 14.sp, lineHeight = 20.sp), modifier = Modifier.weight(1f))
@@ -134,6 +169,12 @@ fun FeedbackScreen(s: UiState, a: Actions) {
             Text("Public and easiest to follow up.", style = T.Caption.copy(fontSize = 12.sp))
             Spacer(Modifier.height(10.dp))
             SettingsButton("Open GitHub issue", enabled = true) { a.sendFeedback() }
+        }
+
+        SectionCard("Private form") {
+            Text("No name needed. A reply email is optional.", style = T.Caption.copy(fontSize = 12.sp))
+            Spacer(Modifier.height(10.dp))
+            SettingsButton("Open private form", enabled = true) { a.openPrivateForm() }
         }
     }
 }
