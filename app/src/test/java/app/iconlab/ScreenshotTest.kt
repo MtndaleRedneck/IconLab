@@ -29,7 +29,7 @@ class ScreenshotTest {
         override fun confirmPin() {}; override fun dismissStatus() {}
         override fun openSettings() {}; override fun openFeedbackPage() {}; override fun back() {}
         override fun setFeedbackText(t: String) {}; override fun sendFeedback() {}
-        override fun setAccent(c: androidx.compose.ui.graphics.Color) {}; override fun checkForUpdates() {}
+        override fun setAccent(c: androidx.compose.ui.graphics.Color) {}; override fun checkForUpdates() {}; override fun setVibrate(on: Boolean) {}; override fun openPrivateForm() {}
     }
 
     private fun shot(s: UiState, scroll: Int = 0) = paparazzi.snapshot { IconLabTheme { IconLabScreen(s, noop, scroll) } }

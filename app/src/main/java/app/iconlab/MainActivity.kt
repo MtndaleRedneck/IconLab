@@ -10,6 +10,7 @@ import android.content.pm.ShortcutManager
 import android.graphics.*
 import android.graphics.drawable.Icon
 import android.net.Uri
+import android.widget.Toast
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity(), Actions {
         super.onCreate(b)
         enableEdgeToEdge()
         ui = ui.copy(name = "", launcherIconDp = visiblePx() / resources.displayMetrics.density, version = Updater.currentVersion(this))
+        Feel.vibrate = getSharedPreferences("ui", MODE_PRIVATE).getBoolean("vibrate", true)
         getSharedPreferences("ui", MODE_PRIVATE).getInt("accent", 0).takeIf { it != 0 }?.let { C.picked = androidx.compose.ui.graphics.Color(it) }
         // Re-draw existing widgets with the current sizing so old pins pick up fixes.
         try {
@@ -144,6 +146,14 @@ class MainActivity : ComponentActivity(), Actions {
     override fun setAccent(c: androidx.compose.ui.graphics.Color) {
         C.picked = c
         getSharedPreferences("ui", MODE_PRIVATE).edit().putInt("accent", c.toArgb()).apply()
+    }
+    override fun setVibrate(on: Boolean) {
+        Feel.vibrate = on
+        getSharedPreferences("ui", MODE_PRIVATE).edit().putBoolean("vibrate", on).apply()
+    }
+    override fun openPrivateForm() {
+        if (ui.feedbackText.isBlank()) { Toast.makeText(this, "Write your message first.", Toast.LENGTH_SHORT).show(); return }
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Feedback.formUrl(ui.feedbackText, Feedback.context(ui.version, this)))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
     override fun checkForUpdates() {
         if (ui.checking) return
