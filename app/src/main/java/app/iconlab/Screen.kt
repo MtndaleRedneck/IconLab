@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -253,23 +254,34 @@ fun GlyphIcon(g: Glyph, color: Color = C.Muted, size: Dp = 20.dp) {
 
 val CARD = RoundedCornerShape(20.dp)
 
+/** BingeMote's card: 16dp corners, top-to-bottom gradient, 16dp padding, plain 17sp semibold title (none when empty), no icon, no shadow. */
 @Composable
-fun SectionCard(title: String, glyph: Glyph, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().shadow(4.dp, CARD).clip(CARD).background(Brush.verticalGradient(listOf(C.Raised, C.Surface))).padding(16.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-            GlyphIcon(glyph)
-            Spacer(Modifier.width(12.dp))
-            Text(title, style = T.Heading, modifier = Modifier.weight(1f))
-            if (trailing != null) trailing()
+fun SectionCard(title: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brush.verticalGradient(listOf(C.Raised, C.Surface))).padding(16.dp)) {
+        if (title.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = T.Heading.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), modifier = Modifier.weight(1f))
+                if (trailing != null) trailing()
+            }
+            Spacer(Modifier.height(10.dp))
         }
-        Spacer(Modifier.height(16.dp))
         content()
     }
 }
 
+/** The dark rounded-square tile BingeMote uses for back and gear: 40dp, corner 32/3 dp. */
+@Composable
+fun HeaderTile(label: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(RoundedCornerShape((32f / 3f).dp)).background(C.HeaderBtn)
+            .clickable(onClickLabel = label, role = Role.Button) { onClick() },
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
 @Composable
 fun ImageCard(s: UiState, a: Actions, modifier: Modifier = Modifier) {
-    SectionCard(if (s.editingId != null) "Editing pinned icon" else "Your image", Glyph.IMAGE, modifier, trailing = { if (s.image != null || s.editingId != null) Box(Modifier.offset(x = 12.dp)) { TextAction("Change") { a.pick() } } }) {
+    SectionCard(if (s.editingId != null) "Editing pinned icon" else "Your image", modifier, trailing = { if (s.image != null || s.editingId != null) Box(Modifier.offset(x = 12.dp)) { TextAction("Change") { a.pick() } } }) {
         Box(
             Modifier.fillMaxWidth().weight(1f).heightIn(min = 120.dp).clip(RoundedCornerShape(18.dp)).background(C.Bg)
                 .clickable { a.pick() },
@@ -321,7 +333,7 @@ fun ShapeCard(s: UiState, a: Actions) {
 
 @Composable
 fun NameCard(s: UiState, a: Actions) {
-    SectionCard("Name", Glyph.TEXT) {
+    SectionCard("Name") {
         BasicTextField(
             value = s.name, onValueChange = a::setName, singleLine = true,
             textStyle = T.Body, cursorBrush = SolidColor(C.Accent),
@@ -345,13 +357,10 @@ fun IconLabScreen(s: UiState, a: Actions, initialScroll: Int = 0) {
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).imePadding()
                 .padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(44.dp).offset(x = 8.dp).clip(CircleShape).clickable(onClickLabel = "Settings") { a.openSettings() },
-                    contentAlignment = Alignment.Center
-                ) { GlyphIcon(Glyph.GEAR, C.Accent, 26.dp) }
+                HeaderTile("Settings", a::openSettings) { GlyphIcon(Glyph.GEAR, C.Text, 24.dp) }
             }
             ImageCard(s, a, Modifier.weight(1f))
             NameCard(s, a)

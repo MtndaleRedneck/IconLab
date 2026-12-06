@@ -25,11 +25,8 @@ import androidx.compose.ui.unit.sp
 @Composable
 private fun Header(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(44.dp).offset(x = (-8).dp).clip(CircleShape).clickable(onClickLabel = "Back") { onBack() },
-            contentAlignment = Alignment.Center
-        ) { GlyphIcon(Glyph.BACK, C.Text, 24.dp) }
-        Spacer(Modifier.width(4.dp))
+        HeaderTile("Back", onBack) { GlyphIcon(Glyph.BACK, C.Text, 24.dp) }
+        Spacer(Modifier.width(12.dp))
         Text(title, style = T.Heading.copy(fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
     }
 }
@@ -48,12 +45,12 @@ fun SettingsScreen(s: UiState, a: Actions) {
     Column(
         Modifier.fillMaxSize().background(C.Bg).windowInsetsPadding(WindowInsets.systemBars)
             .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Header("Settings", a::back)
 
-        SectionCard("Accent color", Glyph.PALETTE) {
-            AccentSwatches.chunked(3).forEach { row ->
+        SectionCard("Accent color") {
+            AccentSwatches.chunked(4).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     row.forEach { (name, col) ->
                         val on = C.picked == col
@@ -75,19 +72,19 @@ fun SettingsScreen(s: UiState, a: Actions) {
             }
         }
 
-        SectionCard("Feedback & bugs", Glyph.CHAT) {
+        SectionCard("Feedback & bugs") {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { a.openFeedbackPage() },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Send feedback, report a bug, or suggest a feature", style = T.BodyStrong.copy(fontSize = 14.sp, lineHeight = 20.sp), modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
-                GlyphIcon(Glyph.CHEVRON, C.Text, 24.dp)
+                GlyphIcon(Glyph.CHEVRON, C.Text, 28.dp)
             }
         }
 
         // Updates card: locked at the very bottom of Settings, the version inside it.
-        SectionCard("Updates", Glyph.REFRESH) {
+        SectionCard("") {
             SettingsButton(if (s.checking) "Checking\u2026" else "Check for updates", enabled = !s.checking) { a.checkForUpdates() }
             if (s.updateResult != null && s.updateResult != "You're up to date.") {
                 Spacer(Modifier.height(8.dp))
@@ -105,37 +102,38 @@ fun SettingsScreen(s: UiState, a: Actions) {
 
 @Composable
 fun FeedbackScreen(s: UiState, a: Actions) {
-    val c = Feedback.context(s.version)
+    val c = Feedback.context(s.version, androidx.compose.ui.platform.LocalContext.current)
     Column(
         Modifier.fillMaxSize().background(C.Bg).windowInsetsPadding(WindowInsets.systemBars).imePadding()
             .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Header("Feedback", a::back)
+        Spacer(Modifier.height(4.dp))
 
-        SectionCard("Your message", Glyph.CHAT) {
-            Text("Tell us what is on your mind: a bug, an idea, or general feedback. Reports become public issues on GitHub, so leave out personal details.", style = T.Caption.copy(fontSize = 13.sp, lineHeight = 18.sp))
+        SectionCard("") {
+            Text("Tell us what is on your mind: a bug, an idea, or general feedback. Reports may become public issues on GitHub, so leave out personal details.", style = T.Caption.copy(fontSize = 13.sp, lineHeight = 18.sp))
             Spacer(Modifier.height(10.dp))
             BasicTextField(
                 value = s.feedbackText, onValueChange = a::setFeedbackText,
                 textStyle = T.Body, cursorBrush = SolidColor(C.Accent), minLines = 4,
                 decorationBox = { inner ->
-                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.Raised).padding(horizontal = 16.dp, vertical = 14.dp)) {
-                        if (s.feedbackText.isEmpty()) Text("Your message", style = T.Body.copy(color = C.Muted))
+                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).border(1.dp, C.Outline, RoundedCornerShape(4.dp)).padding(horizontal = 16.dp, vertical = 16.dp)) {
+                        if (s.feedbackText.isEmpty()) Text("Your message", style = T.Body.copy(color = C.Muted, fontSize = 16.sp))
                         inner()
                     }
                 }
             )
         }
 
-        SectionCard("What will be sent", Glyph.TEXT) {
+        SectionCard("What will be sent") {
             Text(Feedback.preview(s.feedbackText, c), style = T.Caption.copy(fontSize = 13.sp, lineHeight = 19.sp))
         }
 
-        SectionCard("GitHub issue", Glyph.PIN) {
-            Text("Opens a prefilled issue on the Icon Lab page in your browser. You review it there before posting.", style = T.Caption.copy(fontSize = 12.sp))
+        SectionCard("GitHub issue") {
+            Text("Public and easiest to follow up.", style = T.Caption.copy(fontSize = 12.sp))
             Spacer(Modifier.height(10.dp))
-            SettingsButton("Open GitHub issue", enabled = s.feedbackText.isNotBlank()) { a.sendFeedback() }
+            SettingsButton("Open GitHub issue", enabled = true) { a.sendFeedback() }
         }
     }
 }

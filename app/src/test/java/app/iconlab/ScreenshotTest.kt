@@ -7,8 +7,8 @@ import org.junit.Rule
 import org.junit.Test
 
 class ScreenshotTest {
-    // Ezzy's phone: Galaxy S22 Ultra at its default 1080x2316 screen, 450 dpi (384x824 dp).
-    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 1080, screenHeight = 2316, xdpi = 450, ydpi = 450, density = com.android.resources.Density(450)))
+    // Ezzy's phone: Galaxy S22 Ultra at its default 1080x2316 screen, 480 dpi (360x772 dp, the width BingeMote reports on his phone).
+    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 1080, screenHeight = 2316, xdpi = 480, ydpi = 480, density = com.android.resources.Density(480)))
 
     private fun art(): Bitmap {
         val b = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
@@ -43,4 +43,5 @@ class ScreenshotTest {
     @Test fun feedback() = shot(UiState(page = Page.FEEDBACK, version = "1.0.1", feedbackText = "The shape tiles looked empty while editing."))
     @Test fun loadedAccentBlue() { C.picked = androidx.compose.ui.graphics.Color(0xFF7BAFDB); try { shot(UiState(image = art(), name = "Podcasts")) } finally { C.picked = androidx.compose.ui.graphics.Color(0xFF6F9C7E) } }
     @Test fun settingsAccentBlue() { C.picked = androidx.compose.ui.graphics.Color(0xFF7BAFDB); try { shot(UiState(page = Page.SETTINGS, version = "1.0.1")) } finally { C.picked = androidx.compose.ui.graphics.Color(0xFF6F9C7E) } }
+    @Test fun settingsOrange() { C.picked = androidx.compose.ui.graphics.Color(0xFFF97C02); try { shot(UiState(page = Page.SETTINGS, version = "1.0.1")) } finally { C.picked = androidx.compose.ui.graphics.Color(0xFF6F9C7E) } }
 }
