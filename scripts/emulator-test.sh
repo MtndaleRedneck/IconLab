@@ -60,7 +60,11 @@ wait_for 10 has text="Accent color" || fail "Settings did not open"
 sleep 1
 shot settings
 ui has text="Feel" && fail "separate Feel box still on Settings"
-ui has text="Vibrate on press: On" || ui has text="Vibrate on press: Off" || fail "Vibrate button missing"
+ui has text="Vibrate on press" || fail "Vibrate switch row missing"
+ui tap text="Vibrate on press" || fail "Vibrate row not tappable"; sleep 1
+shot settings-vibrate-off
+ui tap text="Vibrate on press"; sleep 1
+shot settings-vibrate-on
 ui tap text="Send feedback, report a bug, or suggest a feature" || fail "Feedback row not found"
 # rapid frames right after tapping, to see whether the screen jumps while opening
 for f in 1 2 3 4 5; do adb exec-out screencap -p > "$OUT/feedback-open-$f.png"; done
