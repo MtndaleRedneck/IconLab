@@ -82,26 +82,20 @@ adb shell cat /sdcard/ui.xml | tr '<' '\n' | grep -o 'text="[^"]*"' | head -20 |
 # AppWidgetHostView with desc "Icon Lab", so a widget check is only trusted once the sheet is gone.
 PINNED=""
 SHEET_SEEN=""
+# The system sheet is not reliably visible to uiautomator (the dump can show only the app behind it),
+# so its "Add to home screen" button is tapped by position: the button sits at about 69% of the width
+# and 95% of the height of the screen. If the sheet is not up, that tap lands on the app's own
+# Add button and just asks for the sheet again, which is harmless.
+read -r SW SH <<< "$(adb shell wm size | tr -d '\r' | grep -o '[0-9]*x[0-9]*' | tail -1 | tr x ' ')"
+AX=$((SW * 69 / 100)); AY=$((SH * 95 / 100))
+echo "sheet Add button position: $AX,$AY (screen ${SW}x${SH})"
 for try in 1 2 3 4 5 6; do
-  if ui has rx="Touch & hold" 2>/dev/null; then
-    SHEET_SEEN=1
-    BTN=$(python3 - <<'PY'
-import subprocess, sys
-sys.path.insert(0, "scripts")
-import ui
-r = ui.dump()
-c = [n for n in ui.nodes(r, rx=r"^(Add|Add to home screen|ADD)$") if n.get("package") != "app.iconlab"]
-print(*ui.center(c[-1])) if c else print("")
-PY
-)
-    [ -n "$BTN" ] && adb shell input tap $BTN
-    sleep 3
-    continue
-  fi
+  ui has rx="Touch & hold" 2>/dev/null && SHEET_SEEN=1
+  adb shell input tap $AX $AY
+  sleep 3
   adb shell input keyevent KEYCODE_HOME; sleep 2
-  # a widget view only counts as pinned after the pin sheet was actually shown and then dismissed
-  [ -n "$SHEET_SEEN" ] && ui has desc="Icon Lab" clsrx=AppWidgetHostView 2>/dev/null && { PINNED=1; break; }
-  # no sheet and no widget: the first tap missed - ask for the sheet again
+  # the sheet is gone after HOME; a widget view on the home screen now is the real pin
+  if ui has desc="Icon Lab" clsrx=AppWidgetHostView 2>/dev/null; then PINNED=1; SHEET_SEEN=1; break; fi
   launch; sleep 2
   ui tapbtn text="Add to home screen" 2>/dev/null || true
   sleep 4
