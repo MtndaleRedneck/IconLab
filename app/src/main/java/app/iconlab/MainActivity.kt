@@ -40,8 +40,11 @@ class MainActivity : ComponentActivity(), Actions {
             // Restore the in-progress session after a configuration change (rotation).
             val imgPath = b.getString("session_img")
             val img = if (imgPath != null) BitmapFactory.decodeFile(imgPath) else null
+            val thumbPath = b.getString("session_thumb")
+            val thumb = if (thumbPath != null) BitmapFactory.decodeFile(thumbPath) else null
             ui = ui.copy(
                 image = img ?: ui.image,
+                editThumb = thumb ?: ui.editThumb,
                 shape = runCatching { IconShape.valueOf(b.getString("shape", ui.shape.name)!!) }.getOrDefault(ui.shape),
                 zoom = b.getFloat("zoom", ui.zoom),
                 name = b.getString("name") ?: ui.name,
@@ -57,6 +60,11 @@ class MainActivity : ComponentActivity(), Actions {
             val f = File(cacheDir, "session.png")
             runCatching { FileOutputStream(f).use { o -> it.compress(Bitmap.CompressFormat.PNG, 100, o) } }
             outState.putString("session_img", f.path)
+        }
+        ui.editThumb?.let {
+            val f = File(cacheDir, "session_thumb.png")
+            runCatching { FileOutputStream(f).use { o -> it.compress(Bitmap.CompressFormat.PNG, 100, o) } }
+            outState.putString("session_thumb", f.path)
         }
         outState.putString("name", ui.name)
         outState.putString("shape", ui.shape.name)
