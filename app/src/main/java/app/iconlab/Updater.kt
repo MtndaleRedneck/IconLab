@@ -20,7 +20,7 @@ data class UpdateInfo(
 
 /**
  * Update check against this app's public GitHub releases, adapted from BingeMote. It runs automatically each time
- * the app cold-opens (there is no switch), only talks to github.com and githubusercontent.com over HTTPS, and every
+ * the app cold-opens (there is no switch), only talks to api.github.com, github.com and githubusercontent.com over HTTPS, and every
  * failure ends quietly or with a plain message.
  */
 object Updater {
@@ -95,21 +95,23 @@ object Updater {
     /** Null-returning form for the automatic check. Call off the main thread. */
     fun check(current: String): UpdateInfo? = (checkDetailed(current) as? CheckOutcome.Newer)?.info
 
-    fun checkDetailed(current: String): CheckOutcome = try {
-        val c = URL(API).openConnection() as HttpURLConnection
-        c.connectTimeout = 6000; c.readTimeout = 8000; c.instanceFollowRedirects = false
-        c.setRequestProperty("Accept", "application/vnd.github+json"); c.setRequestProperty("User-Agent", "IconLab")
-        if (c.responseCode != 200) CheckOutcome.Unavailable else {
-            val body = c.inputStream.use { it.readBytes(1024 * 1024) }
-            val arr = org.json.JSONArray(String(body, Charsets.UTF_8))
-            var found: UpdateInfo? = null
-            for (i in 0 until arr.length()) {
-                found = parseRelease(arr.getJSONObject(i).toString(), current)
-                if (found != null) break
+    fun checkDetailed(current: String): CheckOutcome {
+        val c = try { URL(API).openConnection() as HttpURLConnection } catch (e: Exception) { return CheckOutcome.Unavailable }
+        return try {
+            c.connectTimeout = 6000; c.readTimeout = 8000; c.instanceFollowRedirects = false
+            c.setRequestProperty("Accept", "application/vnd.github+json"); c.setRequestProperty("User-Agent", "IconLab")
+            if (c.responseCode != 200) CheckOutcome.Unavailable else {
+                val body = c.inputStream.use { it.readBytes(1024 * 1024) }
+                val arr = org.json.JSONArray(String(body, Charsets.UTF_8))
+                var found: UpdateInfo? = null
+                for (i in 0 until arr.length()) {
+                    found = parseRelease(arr.getJSONObject(i).toString(), current)
+                    if (found != null) break
+                }
+                if (found != null) CheckOutcome.Newer(found) else CheckOutcome.UpToDate
             }
-            if (found != null) CheckOutcome.Newer(found) else CheckOutcome.UpToDate
-        }
-    } catch (e: Exception) { CheckOutcome.Unavailable }
+        } catch (e: Exception) { CheckOutcome.Unavailable } finally { c.disconnect() }
+    }
 
     private fun java.io.InputStream.readBytes(max: Int): ByteArray {
         val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(8192); var n = read(buf); var t = 0
