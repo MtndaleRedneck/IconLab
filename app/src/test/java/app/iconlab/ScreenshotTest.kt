@@ -86,6 +86,7 @@ class ScreenshotTest {
                     val a = Color.alpha(m.getPixel(x, y))
                     worst = maxOf(worst, Math.abs(a - Color.alpha(m.getPixel(n - 1 - x, y))), Math.abs(a - Color.alpha(m.getPixel(x, n - 1 - y))))
                 }
+                java.io.File("build/reports/paparazzi").also { it.mkdirs() }.resolve("mask-report.txt").appendText("$sh worstAlphaDiff=$worst partial=$partial\n")
                 org.junit.Assert.assertTrue("$sh must be mirror-symmetric top/bottom and left/right (worst alpha diff $worst)", worst <= 40)
             }
         }
