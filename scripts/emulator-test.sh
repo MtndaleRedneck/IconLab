@@ -94,8 +94,10 @@ for try in 1 2 3 4 5 6; do
   if [ $((try % 2)) -eq 1 ]; then adb shell input tap $AX $AY; else adb shell input swipe $AX $AY $AX $AY 200; fi
   sleep 6
   echo "--- try $try diagnostics ---"
-  adb shell dumpsys appwidget 2>/dev/null | grep -i 'iconlab\|icon lab\|provider\|host' | head -12 || true
-  adb logcat -d -t 400 2>/dev/null | grep -i 'pinapp\|requestPin\|AppWidget\|iconlab' | tail -8 | cut -c1-220 || true
+  shot "try$try-after-tap"
+  adb shell dumpsys appwidget 2>/dev/null | grep -i -B1 -A4 'app.iconlab' | head -30 || true
+  adb logcat -d 2>/dev/null | grep -i 'Launcher\|PinItem\|pinWidget\|AppWidgetManager\|app.iconlab' | grep -v 'WindowManager\|ImeTracker\|nativeloader' | tail -40 | cut -c1-260 > "$OUT/try$try-logcat.txt" || true
+  tail -25 "$OUT/try$try-logcat.txt" || true
   adb shell input keyevent KEYCODE_HOME; sleep 4
   # the sheet's own preview is also an Icon Lab widget view, so a single hit can be a ghost of the
   # closing sheet: count the pin only when the widget is still on the home screen 4s later
