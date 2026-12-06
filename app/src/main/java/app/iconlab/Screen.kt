@@ -269,8 +269,9 @@ val CARD = RoundedCornerShape(20.dp)
 
 /** BingeMote's card: 16dp corners, top-to-bottom gradient, 16dp padding, plain 17sp semibold title (none when empty), no icon, no shadow. */
 @Composable
-fun SectionCard(title: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brush.verticalGradient(listOf(C.Raised, C.Surface))).padding(16.dp)) {
+fun SectionCard(title: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null, topPad: Dp = 16.dp, bottomPad: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
+    // Even top and bottom: a title row carries about 4dp of line slack above the glyphs, so titled cards take 12dp on top; bottomPad is trimmed where the last row carries its own slack.
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brush.verticalGradient(listOf(C.Raised, C.Surface))).padding(start = 16.dp, end = 16.dp, top = if (title.isNotEmpty()) 12.dp else topPad, bottom = bottomPad)) {
         if (title.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = T.Heading.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), modifier = Modifier.weight(1f))
