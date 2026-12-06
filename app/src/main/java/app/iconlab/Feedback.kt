@@ -2,6 +2,8 @@ package app.iconlab
 
 /** Opens a prefilled "new issue" page on this app's GitHub repo; the user reviews and submits in the browser. */
 const val REPO_ISSUES = "https://github.com/MtndaleRedneck/IconLab/issues"
+/** Private Google Form, like BingeMote's: the app opens it pre-filled; he reviews and submits in the browser. */
+const val BUG_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSeNBYwbuDMpOzpAWXSyF4NxIoZP3Dgg7kf-mlUak603wg3-Qg/viewform"
 private const val MAX_TEXT = 3000
 private const val MAX_ENCODED = 4500
 
@@ -26,6 +28,10 @@ object Feedback {
         val body = "$t\n\n---\nApp version: ${c.appVersion}\nAndroid version: ${c.androidVersion}\nPhone model: ${c.phoneModel}${displayLine(c)}"
         return "$REPO_ISSUES/new?title=${enc(title)}&body=${enc(body)}"
     }
+
+    fun formUrl(text: String, c: FeedbackContext): String =
+        "$BUG_FORM_URL?usp=pp_url&entry.1980878269=${enc(clean(text) + (if (c.display.isBlank()) "" else "\n\nDisplay: ${c.display}"))}&entry.857472167=${enc(c.phoneModel)}" +
+            "&entry.2017214675=${enc(c.androidVersion)}&entry.446486963=${enc(c.appVersion)}"
 
     private fun displayLine(c: FeedbackContext) = if (c.display.isBlank()) "" else "\nDisplay: ${c.display}"
 
