@@ -1,0 +1,313 @@
+package app.iconlab
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.*
+import kotlin.math.roundToInt
+
+data class UiState(
+    val image: Bitmap? = null,
+    val shape: IconShape = IconShape.SQUIRCLE,
+    val zoom: Float = 1f,
+    val name: String = "",
+    val editingId: Int? = null,
+    val editThumb: Bitmap? = null,
+    val guides: Boolean = false,
+    val status: String? = null,
+    val launcherIconDp: Float = 48f,
+)
+
+interface Actions {
+    fun pick()
+    fun setShape(s: IconShape)
+    fun setName(n: String)
+    fun submit()
+    fun confirmPin()
+    fun dismissStatus()
+}
+
+// ---------- primitives ----------
+
+@Composable
+fun IconArt(bmp: Bitmap?, shape: IconShape, zoom: Float, size: Dp, modifier: Modifier = Modifier, guides: Boolean = false) {
+    val img = remember(bmp) { bmp?.asImageBitmap() }
+    Canvas(modifier.size(size)) {
+        val s = this.size.minDimension
+        val path = maskPath(shape, 0f, 0f, s).asComposePath()
+        if (img != null) {
+            clipPath(path) {
+                val d = (s * zoom).roundToInt()
+                val o = ((s - d) / 2f).roundToInt()
+                drawImage(img, dstOffset = IntOffset(o, o), dstSize = IntSize(d, d), filterQuality = FilterQuality.High)
+            }
+        } else drawPath(path, C.Outline.copy(alpha = 0.7f))
+        if (guides) {
+            val st = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+            drawPath(path, Color.White.copy(alpha = 0.75f), style = st)
+            drawCircle(Color.White.copy(alpha = 0.75f), radius = s * 66f / 72f / 2f, style = st)
+        }
+    }
+}
+
+@Composable
+fun Label(text: String, modifier: Modifier = Modifier) = Text(text.uppercase(), style = T.Label, modifier = modifier)
+
+@Composable
+fun TextAction(text: String, enabled: Boolean = true, color: Color = C.Accent, onClick: () -> Unit) {
+    Text(
+        text, style = T.BodyStrong.copy(color = if (enabled) color else C.Muted, fontSize = 14.sp),
+        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp)
+    )
+}
+
+@Composable
+fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(C.Outline))
+
+@Composable
+fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }, verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = T.Body, modifier = Modifier.weight(1f))
+        Switch(
+            checked = checked, onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = C.Accent, checkedThumbColor = C.Bg, checkedBorderColor = C.Accent,
+                uncheckedTrackColor = C.Raised, uncheckedThumbColor = C.Muted, uncheckedBorderColor = C.Outline
+            )
+        )
+    }
+}
+
+@Composable
+fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Raised).padding(4.dp)) {
+        options.forEachIndexed { i, o ->
+            val on = i == selected
+            Box(
+                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                    .background(if (on) C.Accent else Color.Transparent)
+                    .clickable { onSelect(i) }.padding(vertical = 11.dp),
+                contentAlignment = Alignment.Center
+            ) { Text(o, style = T.BodyStrong.copy(color = if (on) C.OnAccent else C.Text, fontSize = 14.sp)) }
+        }
+    }
+}
+
+@Composable
+fun PrimaryButton(text: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    // Ombre: vertical gradient, top = accent lightened 20%, bottom = accent. 18dp corners, 6dp shadow at rest,
+    // 2dp pressed, pressed shrinks to 0.94 with a 15% black overlay.
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.94f else 1f, tween(if (pressed) 90 else 120), label = "press")
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        modifier.height(56.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+            .shadow(if (!enabled) 0.dp else if (pressed) 2.dp else 6.dp, shape)
+            .clip(shape)
+            .background(if (enabled) Brush.verticalGradient(listOf(C.AccentTop, C.Accent)) else SolidColor(C.Raised))
+            .clickable(interactionSource = src, indication = null, enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, style = T.Heading.copy(fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = if (enabled) C.OnAccent else C.Muted))
+        if (pressed && enabled) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.15f)))
+    }
+}
+
+fun Modifier.dashedBorder(radius: Dp, color: Color = C.Outline) = this.drawBehind {
+    drawRoundRect(
+        color, cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius.toPx()),
+        style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 12f)))
+    )
+}
+
+// ---------- outline glyphs (thin stroke, rounded caps and corners) ----------
+
+enum class Glyph { IMAGE, SHAPES, FIT, TEXT, PIN, STACK }
+
+@Composable
+fun GlyphIcon(g: Glyph, color: Color = C.Muted, size: Dp = 20.dp) {
+    Canvas(Modifier.size(size)) {
+        val u = this.size.minDimension / 24f
+        val st = Stroke(1.6f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        fun rr(x: Float, y: Float, w: Float, h: Float, r: Float) =
+            drawRoundRect(color, Offset(x * u, y * u), Size(w * u, h * u), androidx.compose.ui.geometry.CornerRadius(r * u), style = st)
+        when (g) {
+            Glyph.IMAGE -> {
+                rr(3f, 4f, 18f, 16f, 3.5f)
+                drawCircle(color, 1.8f * u, Offset(9f * u, 9.5f * u), style = st)
+                val p = Path().apply { moveTo(4f * u, 17f * u); lineTo(9.5f * u, 12.5f * u); lineTo(13.5f * u, 16f * u); lineTo(16f * u, 14f * u); lineTo(20f * u, 17.5f * u) }
+                drawPath(p, color, style = st)
+            }
+            Glyph.SHAPES -> {
+                drawCircle(color, 5f * u, Offset(8.5f * u, 8.5f * u), style = st)
+                rr(10f, 10f, 10f, 10f, 3f)
+            }
+            Glyph.FIT -> {
+                fun corner(x: Float, y: Float, dx: Float, dy: Float) {
+                    val p = Path().apply { moveTo(x * u, (y + dy * 5) * u); lineTo(x * u, y * u); lineTo((x + dx * 5) * u, y * u) }
+                    drawPath(p, color, style = st)
+                }
+                corner(4f, 4f, 1f, 1f); corner(20f, 4f, -1f, 1f); corner(4f, 20f, 1f, -1f); corner(20f, 20f, -1f, -1f)
+                rr(9f, 9f, 6f, 6f, 1.5f)
+            }
+            Glyph.TEXT -> {
+                drawLine(color, Offset(5f * u, 6f * u), Offset(19f * u, 6f * u), st.width, StrokeCap.Round)
+                drawLine(color, Offset(12f * u, 6f * u), Offset(12f * u, 19f * u), st.width, StrokeCap.Round)
+                drawLine(color, Offset(9f * u, 19f * u), Offset(15f * u, 19f * u), st.width, StrokeCap.Round)
+            }
+            Glyph.PIN -> {
+                val p = Path().apply {
+                    moveTo(12f * u, 21f * u)
+                    cubicTo(6f * u, 15f * u, 5f * u, 12f * u, 5f * u, 9.5f * u)
+                    cubicTo(5f * u, 6f * u, 8f * u, 3.5f * u, 12f * u, 3.5f * u)
+                    cubicTo(16f * u, 3.5f * u, 19f * u, 6f * u, 19f * u, 9.5f * u)
+                    cubicTo(19f * u, 12f * u, 18f * u, 15f * u, 12f * u, 21f * u)
+                }
+                drawPath(p, color, style = st)
+                drawCircle(color, 2.4f * u, Offset(12f * u, 9.5f * u), style = st)
+            }
+            Glyph.STACK -> {
+                rr(3f, 3f, 12f, 12f, 3.5f)
+                rr(9f, 9f, 12f, 12f, 3.5f)
+            }
+        }
+    }
+}
+
+// ---------- sections: one card per section, plain header, identical gaps ----------
+
+val CARD = RoundedCornerShape(24.dp)
+
+@Composable
+fun SectionCard(title: String, glyph: Glyph, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().clip(CARD).background(C.Surface).border(1.dp, C.Outline, CARD).padding(horizontal = 20.dp, vertical = 18.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
+            GlyphIcon(glyph)
+            Spacer(Modifier.width(12.dp))
+            Text(title, style = T.Heading, modifier = Modifier.weight(1f))
+            if (trailing != null) trailing()
+        }
+        Spacer(Modifier.height(16.dp))
+        content()
+    }
+}
+
+@Composable
+fun ImageCard(s: UiState, a: Actions, modifier: Modifier = Modifier) {
+    SectionCard(if (s.editingId != null) "Editing pinned icon" else "Your image", Glyph.IMAGE, modifier, trailing = { if (s.image != null || s.editingId != null) Box(Modifier.offset(x = 12.dp)) { TextAction("Change") { a.pick() } } }) {
+        Box(
+            Modifier.fillMaxWidth().weight(1f).heightIn(min = 120.dp).clip(RoundedCornerShape(18.dp)).background(C.Bg)
+                .clickable { a.pick() },
+            contentAlignment = Alignment.Center
+        ) {
+            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                val iconSize = minOf(maxHeight * 0.64f, maxWidth * 0.6f)
+                if (s.image != null || s.editThumb != null) {
+                    IconArt(s.image ?: s.editThumb, s.shape, 1f, iconSize, guides = s.guides)
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(iconSize * 0.62f).dashedBorder(22.dp, C.Muted.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+                            GlyphIcon(Glyph.IMAGE, C.Muted, 28.dp)
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Text("Choose an image", style = T.BodyStrong)
+                        Spacer(Modifier.height(2.dp))
+                        Text("or share one to Icon Lab from any app", style = T.Caption, textAlign = TextAlign.Center)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        ShapeCard(s, a)
+    }
+}
+
+
+@Composable
+fun ShapeCard(s: UiState, a: Actions) {
+    run {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            IconShape.values().forEach { sh ->
+                val on = sh == s.shape
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                        .background(if (on) C.Raised else Color.Transparent)
+                        .border(1.dp, if (on) C.Outline else Color.Transparent, RoundedCornerShape(16.dp))
+                        .clickable { a.setShape(sh) }.padding(vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    IconArt(s.image, sh, 1f, s.launcherIconDp.dp)
+                    Spacer(Modifier.height(10.dp))
+                    Text(sh.label, style = T.Caption.copy(fontSize = 11.sp, color = if (on) C.Accent else C.Muted), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun NameCard(s: UiState, a: Actions) {
+    SectionCard("Name", Glyph.TEXT) {
+        BasicTextField(
+            value = s.name, onValueChange = a::setName, singleLine = true,
+            textStyle = T.Body, cursorBrush = SolidColor(C.Accent),
+            decorationBox = { inner ->
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.Raised).padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    if (s.name.isEmpty()) Text("No name", style = T.Body.copy(color = C.Muted))
+                    inner()
+                }
+            }
+        )
+    }
+}
+
+// ---------- screen ----------
+
+@Composable
+fun IconLabScreen(s: UiState, a: Actions, initialScroll: Int = 0) {
+    Box(Modifier.fillMaxSize().background(C.Bg)) {
+        Column(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).imePadding()
+                .padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            ImageCard(s, a, Modifier.weight(1f))
+            NameCard(s, a)
+            PrimaryButton(if (s.editingId != null) "Update icon" else "Add to home screen", s.image != null || s.editingId != null, Modifier.fillMaxWidth()) { a.submit() }
+        }
+        if (s.status != null) {
+            LaunchedEffect(s.status) { kotlinx.coroutines.delay(4500); a.dismissStatus() }
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 100.dp, start = 16.dp, end = 16.dp).windowInsetsPadding(WindowInsets.navigationBars)) {
+                Text(
+                    s.status, style = T.Caption.copy(color = C.Text),
+                    modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(C.Raised).border(1.dp, C.Outline, RoundedCornerShape(14.dp))
+                        .clickable { a.dismissStatus() }.padding(horizontal = 16.dp, vertical = 12.dp)
+                )
+            }
+        }
+    }
+}
