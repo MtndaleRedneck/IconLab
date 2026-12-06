@@ -78,8 +78,9 @@ sleep 4
 shot launcher-prompt
 adb shell cat /sdcard/ui.xml | tr '<' '\n' | grep -o 'text="[^"]*"' | head -20 | tee "$OUT/prompt-texts.txt"
 # Confirm the sheet's Add with retries: the sheet animates in, and HOME dismisses it without pinning.
+# Pin detection is dumpsys appwidget (the widget actually registered), not the launcher UI dump.
 PINNED=""
-for try in 1 2 3; do
+for try in 1 2 3 4; do
   BTN=$(python3 - <<'PY'
 import subprocess, sys
 sys.path.insert(0, "scripts")
@@ -89,21 +90,29 @@ c = [n for n in ui.nodes(r, rx=r"^(Add|Add to home screen|ADD)$") if n.get("pack
 print(*ui.center(c[-1])) if c else print("")
 PY
 )
-  [ -z "$BTN" ] && { sleep 3; continue; }
-  adb shell input tap $BTN
-  sleep 3
-  adb shell input keyevent KEYCODE_HOME; sleep 3
-  ui has clsrx=AppWidgetHostView 2>/dev/null && { PINNED=1; break; }
-  # pin missed: reopen the app and ask for the sheet again
-  launch; sleep 2
-  ui tapbtn text="Add to home screen" 2>/dev/null || true
-  sleep 3
+  if [ -n "$BTN" ]; then
+    adb shell input tap $BTN
+    sleep 4
+  else
+    # no sheet: go back to the app and ask for it again
+    adb shell input keyevent KEYCODE_HOME; sleep 1
+    launch; sleep 2
+    ui tapbtn text="Add to home screen" 2>/dev/null || true
+    sleep 4
+    continue
+  fi
+  WIDNOW=$(adb shell dumpsys appwidget | grep -c 'provider=ComponentInfo{app.iconlab/app.iconlab.IconWidget}')
+  if [ "${WIDNOW:-0}" -lt 1 ]; then
+    adb shell input keyevent KEYCODE_HOME; sleep 2
+    ui has clsrx=AppWidgetHostView 2>/dev/null && WIDNOW=1
+  fi
+  [ "${WIDNOW:-0}" -ge 1 ] && { PINNED=1; break; }
 done
 [ -n "$PINNED" ] || fail "launcher add-widget prompt button not found"
 adb shell input keyevent KEYCODE_HOME; sleep 2
 shot home-after-pin
-WID=$(adb shell dumpsys appwidget | grep -c "app.iconlab/app.iconlab.IconWidget")
-echo "widget providers listed: $WID"
+WID=$(adb shell dumpsys appwidget | grep -c 'provider=ComponentInfo{app.iconlab/app.iconlab.IconWidget}')
+echo "widget instances listed: $WID"
 [ "$WID" -ge 1 ] || fail "no Icon Lab widget registered after pin"
 read L T R B < <(ui bounds clsrx=AppWidgetHostView 2>/dev/null || echo "")
 [ -n "${L:-}" ] || fail "widget host view not found on the home screen"
