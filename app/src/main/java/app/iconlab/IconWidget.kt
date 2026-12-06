@@ -31,6 +31,19 @@ class IconWidget : AppWidgetProvider() {
             return b
         }
 
+        /** Crops transparent margin so an old, padded icon fills the frame (full bleed). Returns the input when nothing to crop. */
+        fun trim(b: android.graphics.Bitmap): android.graphics.Bitmap {
+            val w = b.width; val h = b.height
+            val px = IntArray(w * h); b.getPixels(px, 0, w, 0, 0, w, h)
+            var x0 = w; var x1 = -1; var y0 = h; var y1 = -1
+            for (y in 0 until h) for (x in 0 until w) if ((px[y * w + x] ushr 24) > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+            if (x1 < 0 || (x0 == 0 && y0 == 0 && x1 == w - 1 && y1 == h - 1)) return b
+            val s = maxOf(x1 - x0 + 1, y1 - y0 + 1)
+            val cx = (x0 + x1 + 1) / 2; val cy = (y0 + y1 + 1) / 2
+            val l = (cx - s / 2).coerceIn(0, maxOf(0, w - s)); val t = (cy - s / 2).coerceIn(0, maxOf(0, h - s))
+            return android.graphics.Bitmap.createBitmap(b, l, t, minOf(s, w - l), minOf(s, h - t))
+        }
+
         fun prefs(c: Context) = c.getSharedPreferences("iconlab", Context.MODE_PRIVATE)
         fun file(c: Context, id: Int) = File(c.filesDir, "w_$id.png")
         fun pending(c: Context) = File(c.filesDir, "pending_widget.png")
@@ -55,7 +68,7 @@ class IconWidget : AppWidgetProvider() {
          */
         fun views(c: Context, id: Int): RemoteViews {
             val f = file(c, id)
-            val icon = if (f.exists()) BitmapFactory.decodeFile(f.path) else null
+            val icon = if (f.exists()) BitmapFactory.decodeFile(f.path)?.let { trim(it) } else null
             val opts = AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
             val v = compose(c, icon, prefs(c).getString("wl_$id", "").orEmpty(),
                 opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0), opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0))
@@ -66,19 +79,26 @@ class IconWidget : AppWidgetProvider() {
         }
 
         /** Whole-cell bitmap. Icon drawn at the size the launcher draws its own icons. */
-        fun compose(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int, extraDp: Int = 80, layoutRes: Int = R.layout.widget): RemoteViews {
+        fun compose(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int, extraDp: Int = 80, layoutRes: Int = R.layout.widget, scale: Float = 1f, fixedCanvasPx: Int = 0): RemoteViews {
             val v = RemoteViews(c.packageName, layoutRes)
+            composeBitmap(c, icon, label, minWdp, minHdp, extraDp, scale, fixedCanvasPx)?.let { v.setImageViewBitmap(R.id.img, it) }
+            return v
+        }
+
+        fun composeBitmap(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int, extraDp: Int = 80, scale: Float = 1f, fixedCanvasPx: Int = 0): android.graphics.Bitmap? {
+            var result: android.graphics.Bitmap? = null
             val d = c.resources.displayMetrics.density
             val wdp = if (minWdp > 0) minWdp else 74
             val hdp = if (minHdp > 0) minHdp else 90
-            val cw = (((wdp + extraDp) * d).toInt() and 1.inv()).coerceAtLeast(2)
-            val ch = (((hdp + extraDp) * d).toInt() and 1.inv()).coerceAtLeast(2)
+            val cw = if (fixedCanvasPx > 0) fixedCanvasPx else (((wdp + extraDp) * d).toInt() and 1.inv()).coerceAtLeast(2)
+            val ch = if (fixedCanvasPx > 0) fixedCanvasPx else (((hdp + extraDp) * d).toInt() and 1.inv()).coerceAtLeast(2)
             if (icon != null) {
                 val out = android.graphics.Bitmap.createBitmap(cw, ch, android.graphics.Bitmap.Config.ARGB_8888)
                 // No density: the host must not rescale these pixels.
                 out.density = android.graphics.Bitmap.DENSITY_NONE
                 val cv = android.graphics.Canvas(out)
-                val vis = launcherIconPx(c)
+                val vis = (launcherIconPx(c) * scale).toInt()
+                val d = d * scale
                 val labelH = (18 * d)
                 val block = vis + 4 * d + labelH
                 val top = Math.round(((ch - block) / 2f).coerceAtLeast(0f)).toFloat()
@@ -93,9 +113,9 @@ class IconWidget : AppWidgetProvider() {
                     val t = android.text.TextUtils.ellipsize(label, tp, cw - 4 * d, android.text.TextUtils.TruncateAt.END).toString()
                     cv.drawText(t, (cw - tp.measureText(t)) / 2f, top + vis + 4 * d + 13.2f * d, tp)
                 }
-                v.setImageViewBitmap(R.id.img, out)
+                result = out
             }
-            return v
+            return result
         }
 
         /**

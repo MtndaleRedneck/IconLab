@@ -1,3 +1,3 @@
-## Icon Lab 1.1
+## Icon Lab 1.1.1
 
-Names start with a capital letter, and every word after a space does too. The add-to-home prompt shows a small preview. The Squircle shape now uses your phone's own icon cut, and Rounded has rounder corners. Settings has the app color at the top with Vibrate on press under it. The top bar shows the app name, and the gear takes your accent color. The Feedback screen opens without a jump. The Editing pinned icon text is gone.
+Shape edges are smooth now, on the editor, the shape tiles and the pinned icon. Rounded has four identical corners. The add-to-home prompt shows a much smaller icon on Samsung phones. Editing an older pinned icon fills the frame instead of showing a small icon in a box. The Icon Lab logo moved to the top left.

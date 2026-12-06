@@ -5,6 +5,10 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 
 class ScreenshotTest {
     // Reference phone: 1080x2316 screen at 480 dpi (360x772 dp).
@@ -44,4 +48,59 @@ class ScreenshotTest {
     @Test fun loadedAccentBlue() { C.picked = androidx.compose.ui.graphics.Color(0xFF7BAFDB); try { shot(UiState(image = art(), name = "Podcasts")) } finally { C.picked = androidx.compose.ui.graphics.Color(0xFF6F9C7E) } }
     @Test fun settingsAccentBlue() { C.picked = androidx.compose.ui.graphics.Color(0xFF7BAFDB); try { shot(UiState(page = Page.SETTINGS, version = "1.0.1")) } finally { C.picked = androidx.compose.ui.graphics.Color(0xFF6F9C7E) } }
     @Test fun settingsOrange() { C.picked = androidx.compose.ui.graphics.Color(0xFFF97C02); try { shot(UiState(page = Page.SETTINGS, version = "1.0.1")) } finally { C.picked = androidx.compose.ui.graphics.Color(0xFF6F9C7E) } }
+
+    // ---- shape quality: real code, real size, plus enlarged copies for edge inspection ----
+    private fun gradientArt(): Bitmap {
+        val b = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888)
+        Canvas(b).drawRect(0f, 0f, 1024f, 1024f, Paint().apply { shader = LinearGradient(0f, 0f, 1024f, 1024f, 0xFF1AA6B7.toInt(), 0xFF8BE0A0.toInt(), Shader.TileMode.CLAMP) })
+        return b
+    }
+
+    @Test fun shapesRealSizeAndZoom() = paparazzi.snapshot {
+        IconLabTheme {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().background(C.Bg).padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                val art = gradientArt()
+                androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+                    IconShape.values().forEach { IconArt(art, it, 1f, 56.dp) }
+                }
+                IconShape.values().forEach { sh ->
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                        IconArt(art, sh, 1f, 160.dp)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun maskEdgesSmoothAndSymmetric() {
+        val n = 400
+        for (sh in IconShape.values()) {
+            val m = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+            Canvas(m).drawPath(maskPath(sh, 0f, 0f, n.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+            var partial = 0
+            for (y in 0 until n) for (x in 0 until n) { val a = Color.alpha(m.getPixel(x, y)); if (a in 20..235) partial++ }
+            if (sh != IconShape.SQUARE) org.junit.Assert.assertTrue("$sh edge has anti-aliased pixels", partial > 200)
+            if (sh == IconShape.ROUNDED || sh == IconShape.SQUARE || sh == IconShape.CIRCLE || sh == IconShape.SQUIRCLE) {
+                var worst = 0
+                for (y in 0 until n) for (x in 0 until n) {
+                    val a = Color.alpha(m.getPixel(x, y))
+                    worst = maxOf(worst, Math.abs(a - Color.alpha(m.getPixel(n - 1 - x, y))), Math.abs(a - Color.alpha(m.getPixel(x, n - 1 - y))))
+                }
+                org.junit.Assert.assertTrue("$sh must be mirror-symmetric top/bottom and left/right (worst alpha diff $worst)", worst <= 40)
+            }
+        }
+    }
+
+    @Test fun samsungPreviewIsSmallInItsBox() {
+        val ctx = paparazzi.context
+        val icon = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888).also { Canvas(it).drawColor(0xFF2AA198.toInt()) }
+        val px = (IconWidget.launcherIconPx(ctx) * 2f / 0.28f).toInt() and 1.inv()
+        val big = IconWidget.composeBitmap(ctx, icon, "Icon", 0, 0, extraDp = 0, scale = 2f, fixedCanvasPx = px)!!
+        // the opaque part must be about 28% of the canvas width and centered horizontally
+        var x0 = big.width; var x1 = -1
+        for (y in 0 until big.height step 4) for (x in 0 until big.width) if (Color.alpha(big.getPixel(x, y)) > 200 && Color.green(big.getPixel(x, y)) > 120) { if (x < x0) x0 = x; if (x > x1) x1 = x }
+        val frac = (x1 - x0 + 1).toFloat() / big.width
+        org.junit.Assert.assertTrue("icon is $frac of preview width", frac in 0.24f..0.32f)
+        org.junit.Assert.assertTrue("preview stays under 1500px (${big.width})", big.width <= 1500)
+    }
 }
