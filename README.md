@@ -1,12 +1,26 @@
+<p align="center"><img src="docs/readme-icon.png" alt="Icon Lab icon" width="96"></p>
+
 # Icon Lab
 
-Preview an app icon in every launcher shape at its real size, then add it to the home screen as a 1x1 widget with the shape and name you want.
+Icon Lab shows how a picture will look as an app icon on your home screen, in every launcher shape at its real size, and then puts it there.
 
-- Pick or share an image, choose a shape, add a name.
-- Adds a badge-free 1x1 widget to the home screen.
-- Replace the picture of an icon you already pinned.
+## How it works
 
-Android 8.0 (API 26) and up. The widget path needs a launcher that supports pinning widgets.
+**Pick.** Choose an image from your phone or share one to Icon Lab from any app.
+
+**Shape.** Compare the squircle, circle, square and other cuts side by side at the size your launcher draws its own icons.
+
+**Name.** Give the icon a name, or leave it empty. The name field starts empty every time the app opens.
+
+**Add.** Add to home screen puts a badge-free 1x1 widget on your home screen. The launcher shows its own confirmation dialog with a preview of the icon.
+
+**Update.** Tap an icon you already added to open it in Icon Lab, change the picture, shape or name, and press Update icon.
+
+Android 8.0 (API 26) and up. You need a launcher that supports pinning widgets.
+
+## Install
+
+Build it from source, see below. Signed builds are not published in this repository.
 
 ## Build
 
