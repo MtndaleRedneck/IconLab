@@ -118,21 +118,21 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
 
 @Composable
 fun PrimaryButton(text: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    // Ombre: vertical gradient, top = accent lightened 20%, bottom = accent. 18dp corners, 6dp shadow at rest,
+    // Ombre: vertical gradient, top = accent lightened 20%, bottom = accent. 32dp pill corners, 6dp shadow at rest,
     // 2dp pressed, pressed shrinks to 0.94 with a 15% black overlay.
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.94f else 1f, tween(if (pressed) 90 else 120), label = "press")
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(32.dp)
     Box(
-        modifier.height(56.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+        modifier.heightIn(min = 60.dp).graphicsLayer { scaleX = scale; scaleY = scale }
             .shadow(if (!enabled) 0.dp else if (pressed) 2.dp else 6.dp, shape)
             .clip(shape)
             .background(if (enabled) Brush.verticalGradient(listOf(C.AccentTop, C.Accent)) else SolidColor(C.Raised))
             .clickable(interactionSource = src, indication = null, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, style = T.Heading.copy(fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = if (enabled) C.OnAccent else C.Muted))
+        Text(text, style = T.Heading.copy(fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = if (enabled) C.OnAccent else C.Muted))
         if (pressed && enabled) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.15f)))
     }
 }
@@ -200,11 +200,11 @@ fun GlyphIcon(g: Glyph, color: Color = C.Muted, size: Dp = 20.dp) {
 
 // ---------- sections: one card per section, plain header, identical gaps ----------
 
-val CARD = RoundedCornerShape(24.dp)
+val CARD = RoundedCornerShape(20.dp)
 
 @Composable
 fun SectionCard(title: String, glyph: Glyph, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(CARD).background(C.Surface).border(1.dp, C.Outline, CARD).padding(horizontal = 20.dp, vertical = 18.dp)) {
+    Column(modifier.fillMaxWidth().shadow(4.dp, CARD).clip(CARD).background(Brush.verticalGradient(listOf(C.Raised, C.Surface))).padding(16.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
             GlyphIcon(glyph)
             Spacer(Modifier.width(12.dp))
@@ -255,14 +255,13 @@ fun ShapeCard(s: UiState, a: Actions) {
                 val on = sh == s.shape
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                        .background(if (on) C.Raised else Color.Transparent)
-                        .border(1.dp, if (on) C.Outline else Color.Transparent, RoundedCornerShape(16.dp))
+                        .background(Brush.verticalGradient(if (on) listOf(C.AccentTop, C.Accent) else listOf(C.Tile, C.Raised)))
                         .clickable { a.setShape(sh) }.padding(vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     IconArt(s.image, sh, 1f, s.launcherIconDp.dp)
                     Spacer(Modifier.height(10.dp))
-                    Text(sh.label, style = T.Caption.copy(fontSize = 11.sp, color = if (on) C.Accent else C.Muted), maxLines = 1)
+                    Text(sh.label, style = T.Caption.copy(fontSize = 11.sp, color = if (on) C.OnAccent else C.Muted), maxLines = 1)
                 }
             }
         }

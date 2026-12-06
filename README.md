@@ -19,4 +19,3 @@ Java 17 and the Android SDK (API 35) are required. CI also runs an emulator test
 
 ## License
 
-GPL-3.0, see `LICENSE`. The bundled Manrope font is under the SIL Open Font License, see `NOTICE`.
