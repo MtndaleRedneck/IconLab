@@ -92,10 +92,14 @@ echo "sheet Add button position: $AX,$AY (screen ${SW}x${SH})"
 for try in 1 2 3 4 5 6; do
   ui has rx="Touch & hold" 2>/dev/null && SHEET_SEEN=1
   adb shell input tap $AX $AY
-  sleep 3
-  adb shell input keyevent KEYCODE_HOME; sleep 2
-  # the sheet is gone after HOME; a widget view on the home screen now is the real pin
-  if ui has desc="Icon Lab" clsrx=AppWidgetHostView 2>/dev/null; then PINNED=1; SHEET_SEEN=1; break; fi
+  sleep 6
+  adb shell input keyevent KEYCODE_HOME; sleep 4
+  # the sheet's own preview is also an Icon Lab widget view, so a single hit can be a ghost of the
+  # closing sheet: count the pin only when the widget is still on the home screen 4s later
+  if ui has desc="Icon Lab" clsrx=AppWidgetHostView 2>/dev/null; then
+    sleep 4
+    if ui has desc="Icon Lab" clsrx=AppWidgetHostView 2>/dev/null; then PINNED=1; SHEET_SEEN=1; break; fi
+  fi
   launch; sleep 2
   ui tapbtn text="Add to home screen" 2>/dev/null || true
   sleep 4
