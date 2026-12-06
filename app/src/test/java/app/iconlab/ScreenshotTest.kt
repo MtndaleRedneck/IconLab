@@ -41,6 +41,6 @@ class ScreenshotTest {
     @Test fun settings() = shot(UiState(page = Page.SETTINGS, version = "1.0.1"))
     @Test fun settingsUpToDate() = shot(UiState(page = Page.SETTINGS, version = "1.0.1", updateResult = "You're up to date."))
     @Test fun feedback() = shot(UiState(page = Page.FEEDBACK, version = "1.0.1", feedbackText = "The shape tiles looked empty while editing."))
-    @Test fun loadedAccentBlue() { C.accent = androidx.compose.ui.graphics.Color(0xFF7BAFDB); try { shot(UiState(image = art(), name = "Podcasts")) } finally { C.accent = androidx.compose.ui.graphics.Color(0xFF6F9C7E) } }
-    @Test fun settingsAccentBlue() { C.accent = androidx.compose.ui.graphics.Color(0xFF7BAFDB); try { shot(UiState(page = Page.SETTINGS, version = "1.0.1")) } finally { C.accent = androidx.compose.ui.graphics.Color(0xFF6F9C7E) } }
+    @Test fun loadedAccentBlue() { C.picked = androidx.compose.ui.graphics.Color(0xFF7BAFDB); try { shot(UiState(image = art(), name = "Podcasts")) } finally { C.picked = androidx.compose.ui.graphics.Color(0xFF6F9C7E) } }
+    @Test fun settingsAccentBlue() { C.picked = androidx.compose.ui.graphics.Color(0xFF7BAFDB); try { shot(UiState(page = Page.SETTINGS, version = "1.0.1")) } finally { C.picked = androidx.compose.ui.graphics.Color(0xFF6F9C7E) } }
 }
