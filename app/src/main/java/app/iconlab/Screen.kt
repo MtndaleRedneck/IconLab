@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -70,26 +71,37 @@ interface Actions {
 
 // ---------- primitives ----------
 
+/** The image cut to the shape as one bitmap with an anti-aliased edge (alpha mask, DST_IN), drawn at exact pixel size. */
+fun shapedBitmap(src: Bitmap, shape: IconShape, zoom: Float, px: Int): Bitmap {
+    val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(out)
+    val d = px * zoom
+    val o = (px - d) / 2f
+    val scaled = if (src.width > d * 2) IconWidget.downscale(src, Math.ceil(d.toDouble()).toInt()) else src
+    c.drawBitmap(scaled, null, android.graphics.RectF(o, o, o + d, o + d), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG))
+    val mask = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+    android.graphics.Canvas(mask).drawPath(maskPath(shape, 0f, 0f, px.toFloat()), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+    c.drawBitmap(mask, 0f, 0f, android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) })
+    return out
+}
+
 @Composable
 fun IconArt(bmp: Bitmap?, shape: IconShape, zoom: Float, size: Dp, modifier: Modifier = Modifier, guides: Boolean = false) {
-    val img = remember(bmp) { bmp?.asImageBitmap() }
-    // The image is drawn into its own layer and then cut with an anti-aliased shape (DstIn), so every edge is smooth.
-    // clipPath is not anti-aliased and gave jagged, hand-cut looking edges.
-    Canvas(modifier.size(size).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+    // Shape cut once per size with an anti-aliased mask, so every edge is smooth. clipPath is not anti-aliased and gave jagged, hand-cut edges.
+    Spacer(modifier.size(size).drawWithCache {
         val s = this.size.minDimension
+        val px = s.roundToInt().coerceAtLeast(1)
+        val cut = if (bmp != null) shapedBitmap(bmp, shape, zoom, px).asImageBitmap() else null
         val path = maskPath(shape, 0f, 0f, s).asComposePath()
-        if (img != null) {
-            val d = (s * zoom).roundToInt()
-            val o = ((s - d) / 2f).roundToInt()
-            drawImage(img, dstOffset = IntOffset(o, o), dstSize = IntSize(d, d), filterQuality = FilterQuality.High)
-            drawPath(path, Color.Black, blendMode = BlendMode.DstIn)
-        } else drawPath(path, C.Outline.copy(alpha = 0.7f))
-        if (guides) {
-            val st = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
-            drawPath(path, Color.White.copy(alpha = 0.75f), style = st)
-            drawCircle(Color.White.copy(alpha = 0.75f), radius = s * 66f / 72f / 2f, style = st)
+        onDrawBehind {
+            if (cut != null) drawImage(cut) else drawPath(path, C.Outline.copy(alpha = 0.7f))
+            if (guides) {
+                val st = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+                drawPath(path, Color.White.copy(alpha = 0.75f), style = st)
+                drawCircle(Color.White.copy(alpha = 0.75f), radius = s * 66f / 72f / 2f, style = st)
+            }
         }
-    }
+    })
 }
 
 @Composable

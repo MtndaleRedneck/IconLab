@@ -63,10 +63,11 @@ class ScreenshotTest {
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
                     IconShape.values().forEach { IconArt(art, it, 1f, 56.dp) }
                 }
-                IconShape.values().forEach { sh ->
-                    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                        IconArt(art, sh, 1f, 160.dp)
-                    }
+                androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    listOf(IconShape.SQUIRCLE, IconShape.CIRCLE, IconShape.ROUNDED).forEach { IconArt(art, it, 1f, 104.dp) }
+                }
+                androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    listOf(IconShape.SQUARE, IconShape.TEARDROP).forEach { IconArt(art, it, 1f, 104.dp) }
                 }
             }
         }
