@@ -8,6 +8,14 @@ PKG=app.iconlab
 OUT=emu-out
 mkdir -p "$OUT"
 ui() { python3 scripts/ui.py "$@"; }
+# The launcher may put the new widget on another home page: look on this page, then swipe left through up to 2 more.
+widget_here() { ui has desc="Icon Lab" clsrx=AppWidgetHostView 2>/dev/null; }
+widget_anywhere() {
+  widget_here && return 0
+  for pg in 1 2; do adb shell input swipe 260 320 60 320 250; sleep 2; shot "page$pg-scan" 2>/dev/null || true; widget_here && { echo "widget found on home page $pg"; return 0; }; done
+  for pg in 1 2; do adb shell input swipe 60 320 260 320 250; sleep 1; done
+  return 1
+}
 fail() { echo "FAIL: $1"; adb exec-out screencap -p > "$OUT/fail.png" 2>/dev/null || true; adb shell cat /sdcard/ui.xml > "$OUT/fail-ui.xml" 2>/dev/null || true; adb logcat -d | grep -A25 'FATAL EXCEPTION' | head -40; exit 1; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 wait_for() { # wait_for <seconds> <ui.py command> [args...]
@@ -98,12 +106,13 @@ for try in 1 2 3 4 5 6; do
   adb shell dumpsys appwidget 2>/dev/null | grep -i -B1 -A4 'app.iconlab' | head -30 || true
   adb logcat -d 2>/dev/null | grep -i 'Launcher\|PinItem\|pinWidget\|AppWidgetManager\|app.iconlab' | grep -v 'WindowManager\|ImeTracker\|nativeloader' | tail -40 | cut -c1-260 > "$OUT/try$try-logcat.txt" || true
   tail -25 "$OUT/try$try-logcat.txt" || true
+  adb logcat -d 2>/dev/null | grep -i "AddWorkspaceItemsTask\|LauncherAppWidgetInfo" > "$OUT/try$try-addtask.txt" || true
   adb shell input keyevent KEYCODE_HOME; sleep 4
   # the sheet's own preview is also an Icon Lab widget view, so a single hit can be a ghost of the
   # closing sheet: count the pin only when the widget is still on the home screen 4s later
-  if ui has desc="Icon Lab" clsrx=AppWidgetHostView 2>/dev/null; then
+  if widget_anywhere; then
     sleep 4
-    if ui has desc="Icon Lab" clsrx=AppWidgetHostView 2>/dev/null; then PINNED=1; SHEET_SEEN=1; break; fi
+    if widget_anywhere; then PINNED=1; SHEET_SEEN=1; break; fi
   fi
   launch; sleep 2
   ui tapbtn text="Add to home screen" 2>/dev/null || true
@@ -122,7 +131,7 @@ if [ -z "$PINNED" ]; then
 fi
 adb shell input keyevent KEYCODE_HOME; sleep 2
 shot home-after-pin
-if ! wait_for 20 has desc="Icon Lab" clsrx=AppWidgetHostView 2>/dev/null; then
+if ! widget_anywhere; then
   shot quarantine-no-widget; adb shell cat /sdcard/ui.xml > "$OUT/quarantine-ui.xml" 2>/dev/null || true
   echo "::warning title=PIN LANE QUARANTINED::Widget not on the home screen after the pin sheet completed. Pin, editing-rotation and Circle/Update checks were NOT run in this job."
   [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "### QUARANTINED: widget missing after pin sheet completed, run attempt ${GITHUB_RUN_ATTEMPT:-local}. Pin/editing-rotation/Circle+Update did NOT run. Not release evidence." >> "$GITHUB_STEP_SUMMARY"
