@@ -78,7 +78,8 @@ sleep 4
 shot launcher-prompt
 adb shell cat /sdcard/ui.xml | tr '<' '\n' | grep -o 'text="[^"]*"' | head -20 | tee "$OUT/prompt-texts.txt"
 # Confirm the sheet's Add with retries: the sheet animates in, and HOME dismisses it without pinning.
-# Pin detection is dumpsys appwidget (the widget actually registered), not the launcher UI dump.
+# Pin detection: our widget on the home screen (content-desc on the host view), not a raw
+# dumpsys grep (output format varies) or a bare AppWidgetHostView match (default launcher widgets).
 PINNED=""
 for try in 1 2 3 4; do
   BTN=$(python3 - <<'PY'
@@ -101,20 +102,15 @@ PY
     sleep 4
     continue
   fi
-  WIDNOW=$(adb shell dumpsys appwidget | grep -c 'provider=ComponentInfo{app.iconlab/app.iconlab.IconWidget}')
-  if [ "${WIDNOW:-0}" -lt 1 ]; then
-    adb shell input keyevent KEYCODE_HOME; sleep 2
-    ui has clsrx=AppWidgetHostView 2>/dev/null && WIDNOW=1
-  fi
-  [ "${WIDNOW:-0}" -ge 1 ] && { PINNED=1; break; }
+  adb shell input keyevent KEYCODE_HOME; sleep 2
+  ui has desc="Icon Lab" clsrx=AppWidgetHostView 2>/dev/null && { PINNED=1; break; }
 done
 [ -n "$PINNED" ] || fail "launcher add-widget prompt button not found"
 adb shell input keyevent KEYCODE_HOME; sleep 2
 shot home-after-pin
-WID=$(adb shell dumpsys appwidget | grep -c 'provider=ComponentInfo{app.iconlab/app.iconlab.IconWidget}')
-echo "widget instances listed: $WID"
-[ "$WID" -ge 1 ] || fail "no Icon Lab widget registered after pin"
-read L T R B < <(ui bounds clsrx=AppWidgetHostView 2>/dev/null || echo "")
+ui has desc="Icon Lab" clsrx=AppWidgetHostView 2>/dev/null || fail "no Icon Lab widget on the home screen after pin"
+echo "widget visible on home screen"
+read L T R B < <(ui bounds desc="Icon Lab" clsrx=AppWidgetHostView 2>/dev/null || echo "")
 [ -n "${L:-}" ] || fail "widget host view not found on the home screen"
 echo "widget bounds $L $T $R $B"
 python3 -m pip install -q pillow >/dev/null 2>&1
@@ -122,7 +118,7 @@ cp "$OUT/home-after-pin.png" "$OUT/before.png"
 echo "$L $T $R $B" > "$OUT/widget-bounds.txt"
 
 echo "== 3. edit the pinned icon: Circle + Update icon =="
-ui tap clsrx=AppWidgetHostView || fail "widget tap"
+ui tap desc="Icon Lab" clsrx=AppWidgetHostView || fail "widget tap"
 wait_for 20 has text="Update icon" || fail "edit screen not shown after tapping the widget"
 adb shell input keyevent KEYCODE_ESCAPE; sleep 1
 wait_for 10 tap text="Circle" || fail "Circle tile not found"
