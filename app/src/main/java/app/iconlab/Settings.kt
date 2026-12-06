@@ -104,11 +104,7 @@ fun SettingsScreen(s: UiState, a: Actions) {
                 }
             }
             Spacer(Modifier.height(8.dp))
-            SettingsButton(if (Feel.vibrate) "Vibrate on press: On" else "Vibrate on press: Off") {
-                val next = !Feel.vibrate
-                a.setVibrate(next)
-                if (next) view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
-            }
+            ToggleRow("Vibrate on press", Feel.vibrate) { a.setVibrate(it) }
         }
 
         SectionCard("Feedback & bugs") {
