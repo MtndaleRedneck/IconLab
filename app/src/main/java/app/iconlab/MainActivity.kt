@@ -12,6 +12,8 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.graphics.toArgb
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
@@ -29,7 +31,8 @@ class MainActivity : ComponentActivity(), Actions {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         enableEdgeToEdge()
-        ui = ui.copy(name = "", launcherIconDp = visiblePx() / resources.displayMetrics.density)
+        ui = ui.copy(name = "", launcherIconDp = visiblePx() / resources.displayMetrics.density, version = Updater.currentVersion(this))
+        getSharedPreferences("ui", MODE_PRIVATE).getInt("accent", 0).takeIf { it != 0 }?.let { C.accent = androidx.compose.ui.graphics.Color(it) }
         // Re-draw existing widgets with the current sizing so old pins pick up fixes.
         try {
             val am = getSystemService(AppWidgetManager::class.java)
@@ -48,10 +51,18 @@ class MainActivity : ComponentActivity(), Actions {
                 shape = runCatching { IconShape.valueOf(b.getString("shape", ui.shape.name)!!) }.getOrDefault(ui.shape),
                 zoom = b.getFloat("zoom", ui.zoom),
                 name = b.getString("name") ?: ui.name,
+                page = runCatching { Page.valueOf(b.getString("page", "MAIN")!!) }.getOrDefault(Page.MAIN),
+                feedbackText = b.getString("feedback") ?: "",
                 editingId = b.getInt("editingId", -1).takeIf { it > 0 } ?: ui.editingId
             )
         }
-        setContent { IconLabTheme { IconLabScreen(ui, this) } }
+        setContent {
+            IconLabTheme {
+                BackHandler(enabled = ui.page != Page.MAIN) { back() }
+                IconLabScreen(ui, this)
+                UpdateHost()
+            }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -66,6 +77,8 @@ class MainActivity : ComponentActivity(), Actions {
             runCatching { FileOutputStream(f).use { o -> it.compress(Bitmap.CompressFormat.PNG, 100, o) } }
             outState.putString("session_thumb", f.path)
         }
+        outState.putString("page", ui.page.name)
+        outState.putString("feedback", ui.feedbackText)
         outState.putString("name", ui.name)
         outState.putString("shape", ui.shape.name)
         outState.putFloat("zoom", ui.zoom)
@@ -120,6 +133,33 @@ class MainActivity : ComponentActivity(), Actions {
     override fun setName(n: String) { ui = ui.copy(name = n) }
     override fun submit() { if (ui.image != null || ui.editingId != null) confirmPin() }
     override fun dismissStatus() { ui = ui.copy(status = null) }
+    override fun openSettings() { ui = ui.copy(page = Page.SETTINGS) }
+    override fun openFeedbackPage() { ui = ui.copy(page = Page.FEEDBACK) }
+    override fun back() { ui = ui.copy(page = if (ui.page == Page.FEEDBACK) Page.SETTINGS else Page.MAIN) }
+    override fun setFeedbackText(t: String) { ui = ui.copy(feedbackText = t.take(3000)) }
+    override fun sendFeedback() {
+        if (ui.feedbackText.isBlank()) return
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Feedback.githubUrl(ui.feedbackText, Feedback.context(ui.version)))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    override fun setAccent(c: androidx.compose.ui.graphics.Color) {
+        C.accent = c
+        getSharedPreferences("ui", MODE_PRIVATE).edit().putInt("accent", c.toArgb()).apply()
+    }
+    override fun checkForUpdates() {
+        if (ui.checking) return
+        ui = ui.copy(checking = true, updateResult = null)
+        Thread {
+            val outcome = Updater.checkDetailed(ui.version)
+            runOnUiThread {
+                ui = ui.copy(checking = false, updateResult = when (outcome) {
+                    is Updater.CheckOutcome.Newer -> "Version " + outcome.info.versionName + " is available."
+                    Updater.CheckOutcome.UpToDate -> "You're up to date."
+                    Updater.CheckOutcome.Unavailable -> "Couldn't check right now. Try again later."
+                })
+                if (outcome is Updater.CheckOutcome.Newer) ManualUpdate.offer = outcome.info
+            }
+        }.start()
+    }
     override fun confirmPin() { val e = ui.editingId; if (e != null) updateWidget(e) else pinWidget() }
 
     // ----- image handling -----
