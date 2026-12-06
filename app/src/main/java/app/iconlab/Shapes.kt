@@ -27,18 +27,17 @@ fun maskPath(shape: IconShape, x: Float, y: Float, s: Float): Path {
             p.close()
         }
         IconShape.SQUIRCLE -> {
-            val sys = systemMask()
-            if (sys != null) {
-                // The phone's own icon cut, so the preview and the pinned icon match the real home screen exactly.
-                val m = android.graphics.Matrix().apply { setScale(k, k); postTranslate(x, y) }
-                sys.transform(m, p)
-                return p
+            // A true squircle: superellipse |x|^n + |y|^n = 1 with n = 2.6, calibrated to the corner roundness measured on
+            // the Samsung home-screen icons. Drawn by the app, so it never depends on the phone's own icon cut.
+            val n = 2.6
+            val steps = 720
+            for (i in 0..steps) {
+                val a = 2.0 * Math.PI * i / steps
+                val c = Math.cos(a); val sn = Math.sin(a)
+                val px = 50.0 + 50.0 * Math.signum(c) * Math.pow(Math.abs(c), 2.0 / n)
+                val py = 50.0 + 50.0 * Math.signum(sn) * Math.pow(Math.abs(sn), 2.0 / n)
+                if (i == 0) p.moveTo(X(px.toFloat()), Y(py.toFloat())) else p.lineTo(X(px.toFloat()), Y(py.toFloat()))
             }
-            p.moveTo(X(50f), Y(0f))
-            p.cubicTo(X(90f), Y(0f), X(100f), Y(10f), X(100f), Y(50f))
-            p.cubicTo(X(100f), Y(90f), X(90f), Y(100f), X(50f), Y(100f))
-            p.cubicTo(X(10f), Y(100f), X(0f), Y(90f), X(0f), Y(50f))
-            p.cubicTo(X(0f), Y(10f), X(10f), Y(0f), X(50f), Y(0f))
             p.close()
         }
         IconShape.TEARDROP -> {
@@ -54,12 +53,3 @@ fun maskPath(shape: IconShape, x: Float, y: Float, s: Float): Path {
     return p
 }
 
-/** The launcher-independent system icon mask (AdaptiveIconDrawable), in a 100x100 box, or null when unavailable. */
-private val systemMaskPath: Path? by lazy {
-    try {
-        val d = android.graphics.drawable.AdaptiveIconDrawable(android.graphics.drawable.ColorDrawable(0), android.graphics.drawable.ColorDrawable(0))
-        d.setBounds(0, 0, 100, 100)
-        Path(d.iconMask).takeIf { !it.isEmpty }
-    } catch (e: Throwable) { null }
-}
-private fun systemMask(): Path? = systemMaskPath

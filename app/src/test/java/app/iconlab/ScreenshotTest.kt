@@ -7,6 +7,8 @@ import org.junit.Rule
 import org.junit.Test
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 
@@ -104,5 +106,37 @@ class ScreenshotTest {
         val frac = (x1 - x0 + 1).toFloat() / big.width
         org.junit.Assert.assertTrue("icon is $frac of preview width", frac in 0.24f..0.32f)
         org.junit.Assert.assertTrue("preview stays under 1500px (${big.width})", big.width <= 1500)
+    }
+
+    // Light picture with a dark center: light corners on every side, so any shape difference shows on all four corners.
+    @Test fun cornersLight() = paparazzi.snapshot {
+        IconLabTheme {
+            val art = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888).also {
+                val c = Canvas(it); c.drawColor(0xFFF2F2F2.toInt())
+                c.drawCircle(512f, 512f, 260f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2A6F97.toInt() })
+            }
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A3A3A)).padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                IconArt(art, IconShape.ROUNDED, 1f, 300.dp)
+                IconArt(art, IconShape.SQUIRCLE, 1f, 300.dp)
+            }
+        }
+    }
+
+    // The add-to-home preview as the Samsung dialog shows it: scaled to fill the dialog's box.
+    @Test fun samsungPreviewInDialog() = paparazzi.snapshot {
+        val ctx = paparazzi.context
+        val icon = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888).also { val c = Canvas(it); c.drawColor(0xFF1AA6B7.toInt()); c.drawCircle(512f, 512f, 250f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }) }
+        val shaped = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888)
+        shaped.let { s -> val c = Canvas(s); c.drawBitmap(icon, 0f, 0f, null); val m = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888); Canvas(m).drawPath(maskPath(IconShape.SQUIRCLE, 0f, 0f, 1024f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }); c.drawBitmap(m, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }) }
+        val px = (IconWidget.launcherIconPx(ctx) * 2f / 0.28f).toInt() and 1.inv()
+        val big = IconWidget.composeBitmap(ctx, shaped, "Icon", 0, 0, extraDp = 0, scale = 2f, fixedCanvasPx = px)!!
+        val dens = ctx.resources.displayMetrics.density
+        val stock = IconWidget.composeBitmap(ctx, shaped, "Icon", Math.ceil(IconWidget.launcherIconPx(ctx) / dens + 8.0).toInt(), Math.ceil(IconWidget.launcherIconPx(ctx) / dens + 30.0).toInt(), extraDp = 0)!!
+        IconLabTheme {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.White).padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                androidx.compose.foundation.Image(big.asImageBitmap(), null, androidx.compose.ui.Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Color(0xFFEEEEEE)), contentScale = androidx.compose.ui.layout.ContentScale.FillWidth)
+                androidx.compose.foundation.Image(stock.asImageBitmap(), null, androidx.compose.ui.Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Color(0xFFEEEEEE)), contentScale = androidx.compose.ui.layout.ContentScale.FillWidth)
+            }
+        }
     }
 }
