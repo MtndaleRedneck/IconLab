@@ -97,7 +97,8 @@ class IconWidget : AppWidgetProvider() {
                 // No density: the host must not rescale these pixels.
                 out.density = android.graphics.Bitmap.DENSITY_NONE
                 val cv = android.graphics.Canvas(out)
-                val vis = (launcherIconPx(c) * scale).toInt()
+                // The icon never exceeds the cell the launcher gave the widget: it shrinks to fit instead of being cut at the sides.
+                val vis = (launcherIconPx(c) * scale).toInt().let { v -> if (minWdp > 0 && fixedCanvasPx == 0) minOf(v, (minWdp * d).toInt() - 2) else v }.coerceAtLeast(8)
                 val d = d * scale
                 val labelH = (18 * d)
                 val block = vis + 4 * d + labelH
