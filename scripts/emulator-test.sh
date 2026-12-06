@@ -77,7 +77,10 @@ ui tapbtn text="Add to home screen" || fail "pin button tap"
 sleep 4
 shot launcher-prompt
 adb shell cat /sdcard/ui.xml | tr '<' '\n' | grep -o 'text="[^"]*"' | head -20 | tee "$OUT/prompt-texts.txt"
-BTN=$(python3 - <<'PY'
+# Confirm the sheet's Add with retries: the sheet animates in, and HOME dismisses it without pinning.
+PINNED=""
+for try in 1 2 3; do
+  BTN=$(python3 - <<'PY'
 import subprocess, sys
 sys.path.insert(0, "scripts")
 import ui
@@ -86,9 +89,17 @@ c = [n for n in ui.nodes(r, rx=r"^(Add|Add to home screen|ADD)$") if n.get("pack
 print(*ui.center(c[-1])) if c else print("")
 PY
 )
-[ -n "$BTN" ] || fail "launcher add-widget prompt button not found"
-adb shell input tap $BTN
-sleep 3
+  [ -z "$BTN" ] && { sleep 3; continue; }
+  adb shell input tap $BTN
+  sleep 3
+  adb shell input keyevent KEYCODE_HOME; sleep 3
+  ui has clsrx=AppWidgetHostView 2>/dev/null && { PINNED=1; break; }
+  # pin missed: reopen the app and ask for the sheet again
+  launch; sleep 2
+  ui tapbtn text="Add to home screen" 2>/dev/null || true
+  sleep 3
+done
+[ -n "$PINNED" ] || fail "launcher add-widget prompt button not found"
 adb shell input keyevent KEYCODE_HOME; sleep 2
 shot home-after-pin
 WID=$(adb shell dumpsys appwidget | grep -c "app.iconlab/app.iconlab.IconWidget")
