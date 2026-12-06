@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity(), Actions {
         super.onCreate(b)
         enableEdgeToEdge()
         ui = ui.copy(name = "", launcherIconDp = visiblePx() / resources.displayMetrics.density, version = Updater.currentVersion(this))
-        getSharedPreferences("ui", MODE_PRIVATE).getInt("accent", 0).takeIf { it != 0 }?.let { C.accent = androidx.compose.ui.graphics.Color(it) }
+        getSharedPreferences("ui", MODE_PRIVATE).getInt("accent", 0).takeIf { it != 0 }?.let { C.picked = androidx.compose.ui.graphics.Color(it) }
         // Re-draw existing widgets with the current sizing so old pins pick up fixes.
         try {
             val am = getSystemService(AppWidgetManager::class.java)
@@ -142,7 +142,7 @@ class MainActivity : ComponentActivity(), Actions {
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Feedback.githubUrl(ui.feedbackText, Feedback.context(ui.version)))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
     override fun setAccent(c: androidx.compose.ui.graphics.Color) {
-        C.accent = c
+        C.picked = c
         getSharedPreferences("ui", MODE_PRIVATE).edit().putInt("accent", c.toArgb()).apply()
     }
     override fun checkForUpdates() {

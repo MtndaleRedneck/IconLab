@@ -22,10 +22,10 @@ object C {
     val Text = Color(0xFFF5F5F7)
     val Muted = Color(0xFFA0A0AA)   // higher contrast gray text
     /** The user's accent pick (Settings). Sage is the default shared swatch. */
-    var accent by mutableStateOf(Color(0xFF6F9C7E))
-    val Accent: Color get() = accent
+    var picked by mutableStateOf(Color(0xFF6F9C7E))
+    val Accent: Color get() = picked
     /** Accent lightened 20% per channel, c + (1 - c) * 0.20: the top of the ombre. Always derived, never hardcoded. */
-    val AccentTop: Color get() = Color(accent.red + (1f - accent.red) * 0.2f, accent.green + (1f - accent.green) * 0.2f, accent.blue + (1f - accent.blue) * 0.2f)
+    val AccentTop: Color get() = Color(picked.red + (1f - picked.red) * 0.2f, picked.green + (1f - picked.green) * 0.2f, picked.blue + (1f - picked.blue) * 0.2f)
     val OnAccent = Color(0xFF0C0C0E)  // label on accent fills, as in the other apps
     val Tile = Color(0xFF363640)      // raised tile top, one step above Raised
 }
