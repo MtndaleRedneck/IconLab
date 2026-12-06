@@ -82,7 +82,7 @@ fun SettingsScreen(s: UiState, a: Actions) {
     ) {
         Header("Settings", a::back)
 
-        SectionCard("Accent color") {
+        SectionCard("Accent color", bottomPad = 14.dp) {
             AccentSwatches.chunked(4).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     row.forEach { (name, col) ->
@@ -107,7 +107,7 @@ fun SettingsScreen(s: UiState, a: Actions) {
             ToggleRow("Vibrate on press", Feel.vibrate) { a.setVibrate(it) }
         }
 
-        SectionCard("Feedback & bugs") {
+        SectionCard("Feedback & bugs", bottomPad = 10.dp) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { tap(); a.openFeedbackPage() },
                 verticalAlignment = Alignment.CenterVertically
@@ -119,7 +119,7 @@ fun SettingsScreen(s: UiState, a: Actions) {
         }
 
         // Updates card: locked at the very bottom of Settings, the version inside it.
-        SectionCard("") {
+        SectionCard("", topPad = 17.dp, bottomPad = 13.dp) {
             SettingsButton(if (s.checking) "Checking\u2026" else "Check for updates", enabled = !s.checking) { a.checkForUpdates() }
             if (s.updateResult != null && s.updateResult != "You're up to date.") {
                 Spacer(Modifier.height(8.dp))
