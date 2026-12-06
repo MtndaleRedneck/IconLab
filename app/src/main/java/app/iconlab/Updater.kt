@@ -28,6 +28,6 @@ object Updater {
     const val TAG_PREFIX = "v"
     private const val DOWNLOAD_PREFIX = "https://github.com/MtndaleRedneck/IconLab/releases/download/"
     /** The releases list of the same repo as DOWNLOAD_PREFIX. */
-    const val API = "https://api.github.com/repos/" + DOWNLOAD_PREFIX.removePrefix("https://github.com/").removeSuffix("download/") + "?per_page=30"
+    const val API = "https://api.github.com/repos/" + DOWNLOAD_PREFIX.removePrefix("https://github.com/").removeSuffix("/download/") + "?per_page=30"
     private const val MAX_APK = 150L * 1024 * 1024
 
