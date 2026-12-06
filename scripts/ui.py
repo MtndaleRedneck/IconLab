@@ -17,7 +17,7 @@ def bounds(n):
     m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds", ""))
     return tuple(map(int, m.groups())) if m else None
 
-def nodes(root, text=None, cls=None, pkg=None, rx=None, desc=None):
+def nodes(root, text=None, cls=None, pkg=None, rx=None, desc=None, clsrx=None):
     out = []
     for n in root.iter("node"):
         t = n.get("text", "")
@@ -25,6 +25,7 @@ def nodes(root, text=None, cls=None, pkg=None, rx=None, desc=None):
         if rx is not None and not re.search(rx, t) and not re.search(rx, n.get("content-desc", "")): continue
         if desc is not None and n.get("content-desc", "") != desc: continue
         if cls is not None and n.get("class") != cls: continue
+        if clsrx is not None and not re.search(clsrx, n.get("class", "")): continue
         if pkg is not None and n.get("package") != pkg: continue
         if bounds(n): out.append(n)
     return out
