@@ -56,7 +56,7 @@ fun SettingsScreen(s: UiState, a: Actions) {
             AccentSwatches.chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     row.forEach { (name, col) ->
-                        val on = C.accent == col
+                        val on = C.picked == col
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             Box(
                                 Modifier.size(48.dp).clip(CircleShape)
