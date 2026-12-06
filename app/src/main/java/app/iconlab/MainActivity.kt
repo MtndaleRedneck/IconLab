@@ -235,7 +235,7 @@ class MainActivity : ComponentActivity(), Actions {
         val dens = resources.displayMetrics.density
         val iconDp = IconWidget.launcherIconPx(this) / dens
         // Canvas = launcher icon + 4dp gap + 18dp name line, plus 4dp on every side, so nothing clips.
-        val preview = IconWidget.compose(this, pinned, ui.name, Math.ceil(iconDp + 8.0).toInt(), Math.ceil(iconDp + 22.0 + 8.0).toInt(), extraDp = 0)
+        val preview = IconWidget.compose(this, pinned, ui.name, Math.ceil(iconDp + 8.0).toInt(), Math.ceil(iconDp + 22.0 + 8.0).toInt(), extraDp = 0, layoutRes = R.layout.widget_preview)
         if (android.os.Build.VERSION.SDK_INT >= 35) try {
             m.setWidgetPreview(ComponentName(this, IconWidget::class.java), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, preview)
         } catch (e: Exception) { }
