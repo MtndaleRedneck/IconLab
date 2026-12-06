@@ -22,7 +22,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -74,15 +73,16 @@ interface Actions {
 @Composable
 fun IconArt(bmp: Bitmap?, shape: IconShape, zoom: Float, size: Dp, modifier: Modifier = Modifier, guides: Boolean = false) {
     val img = remember(bmp) { bmp?.asImageBitmap() }
-    Canvas(modifier.size(size)) {
+    // The image is drawn into its own layer and then cut with an anti-aliased shape (DstIn), so every edge is smooth.
+    // clipPath is not anti-aliased and gave jagged, hand-cut looking edges.
+    Canvas(modifier.size(size).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
         val s = this.size.minDimension
         val path = maskPath(shape, 0f, 0f, s).asComposePath()
         if (img != null) {
-            clipPath(path) {
-                val d = (s * zoom).roundToInt()
-                val o = ((s - d) / 2f).roundToInt()
-                drawImage(img, dstOffset = IntOffset(o, o), dstSize = IntSize(d, d), filterQuality = FilterQuality.High)
-            }
+            val d = (s * zoom).roundToInt()
+            val o = ((s - d) / 2f).roundToInt()
+            drawImage(img, dstOffset = IntOffset(o, o), dstSize = IntSize(d, d), filterQuality = FilterQuality.High)
+            drawPath(path, Color.Black, blendMode = BlendMode.DstIn)
         } else drawPath(path, C.Outline.copy(alpha = 0.7f))
         if (guides) {
             val st = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
@@ -379,18 +379,17 @@ fun IconLabScreen(s: UiState, a: Actions, initialScroll: Int = 0) {
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
+                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_background), null, Modifier.fillMaxSize())
+                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize())
+                }
+                Spacer(Modifier.width(10.dp))
                 Text("Icon Lab", style = T.Heading.copy(fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), modifier = Modifier.weight(1f))
                 HeaderTile("Settings", a::openSettings) { GlyphIcon(Glyph.GEAR, C.Accent, 24.dp) }
             }
             ImageCard(s, a, Modifier.weight(1f))
             NameCard(s, a)
             PrimaryButton(if (s.editingId != null) "Update icon" else "Add to home screen", s.image != null || s.editingId != null, Modifier.fillMaxWidth()) { a.submit() }
-            Box(Modifier.fillMaxWidth().height(32.dp), contentAlignment = Alignment.CenterEnd) {
-                Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
-                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_background), null, Modifier.fillMaxSize())
-                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize())
-                }
-            }
         }
         if (s.status != null) {
             LaunchedEffect(s.status) { kotlinx.coroutines.delay(4500); a.dismissStatus() }

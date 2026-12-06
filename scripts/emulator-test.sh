@@ -90,6 +90,11 @@ adb shell am start -a android.intent.action.SEND -t image/png -n $PKG/.MainActiv
 wait_for 30 hasbtn text="Add to home screen" || { adb logcat -d -s IconLab:D AndroidRuntime:E | tail -60; fail "image did not load (add button stayed disabled)"; }
 sleep 2
 shot image-loaded
+for SH in Squircle Circle Rounded Square Teardrop; do
+  ui tap text="$SH" 2>/dev/null || echo "shape tile $SH not tappable"
+  sleep 1; shot "shape-$SH"
+done
+ui tap text="Squircle" 2>/dev/null || true; sleep 1
 # rotation must not lose the session: type a name, rotate, check both survive
 ui tap cls=android.widget.EditText || fail "no name field to tap (rotation check)"
 sleep 1

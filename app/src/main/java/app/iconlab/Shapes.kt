@@ -16,7 +16,16 @@ fun maskPath(shape: IconShape, x: Float, y: Float, s: Float): Path {
     when (shape) {
         IconShape.CIRCLE -> p.addCircle(X(50f), Y(50f), 50f * k, Path.Direction.CW)
         IconShape.SQUARE -> p.addRect(X(0f), Y(0f), X(100f), Y(100f), Path.Direction.CW)
-        IconShape.ROUNDED -> p.addRoundRect(X(0f), Y(0f), X(100f), Y(100f), 22f * k, 22f * k, Path.Direction.CW)
+        IconShape.ROUNDED -> {
+            // Four identical corners, drawn explicitly so top and bottom are exactly the same.
+            val r = 22f; val c = r * 0.5523f
+            p.moveTo(X(r), Y(0f)); p.lineTo(X(100f - r), Y(0f))
+            p.cubicTo(X(100f - r + c), Y(0f), X(100f), Y(r - c), X(100f), Y(r)); p.lineTo(X(100f), Y(100f - r))
+            p.cubicTo(X(100f), Y(100f - r + c), X(100f - r + c), Y(100f), X(100f - r), Y(100f)); p.lineTo(X(r), Y(100f))
+            p.cubicTo(X(r - c), Y(100f), X(0f), Y(100f - r + c), X(0f), Y(100f - r)); p.lineTo(X(0f), Y(r))
+            p.cubicTo(X(0f), Y(r - c), X(r - c), Y(0f), X(r), Y(0f))
+            p.close()
+        }
         IconShape.SQUIRCLE -> {
             val sys = systemMask()
             if (sys != null) {

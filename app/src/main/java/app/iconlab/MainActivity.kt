@@ -106,7 +106,7 @@ class MainActivity : ComponentActivity(), Actions {
         if (wid > 0) {
             val f = IconWidget.file(this, wid)
             val sf = IconWidget.src(this, wid)
-            val base = if (sf.exists()) BitmapFactory.decodeFile(sf.path) else if (f.exists()) BitmapFactory.decodeFile(f.path) else null
+            val base = if (sf.exists()) BitmapFactory.decodeFile(sf.path) else if (f.exists()) BitmapFactory.decodeFile(f.path)?.let { IconWidget.trim(it) } else null
             val sh = runCatching { IconShape.valueOf(prefs().getString("ws_$wid", "") ?: "") }.getOrDefault(ui.shape)
             ui = ui.copy(editingId = wid, image = null, editThumb = base, shape = sh,
                 name = prefs().getString("wl_$wid", "").orEmpty(), status = null)
@@ -235,7 +235,11 @@ class MainActivity : ComponentActivity(), Actions {
         val dens = resources.displayMetrics.density
         val iconDp = IconWidget.launcherIconPx(this) / dens
         // Canvas = launcher icon + 4dp gap + 18dp name line, plus 4dp on every side, so nothing clips.
-        val preview = IconWidget.compose(this, pinned, ui.name, Math.ceil(iconDp + 8.0).toInt(), Math.ceil(iconDp + 22.0 + 8.0).toInt(), extraDp = 0, layoutRes = R.layout.widget_preview)
+        // Samsung's "Add to Home screen?" dialog scales the preview up to fill its box, so the icon is drawn small inside a
+        // large transparent square (about 28% of its width) at double resolution: it then shows small and stays sharp.
+        val big = android.os.Build.MANUFACTURER.equals("samsung", ignoreCase = true) || prefs().getBoolean("force_big_preview", false)
+        val preview = if (big) IconWidget.compose(this, pinned, ui.name, 0, 0, extraDp = 0, layoutRes = R.layout.widget_preview, scale = 2f, fixedCanvasPx = (IconWidget.launcherIconPx(this) * 2f / 0.28f).toInt() and 1.inv())
+            else IconWidget.compose(this, pinned, ui.name, Math.ceil(iconDp + 8.0).toInt(), Math.ceil(iconDp + 22.0 + 8.0).toInt(), extraDp = 0, layoutRes = R.layout.widget_preview)
         if (android.os.Build.VERSION.SDK_INT >= 35) try {
             m.setWidgetPreview(ComponentName(this, IconWidget::class.java), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, preview)
         } catch (e: Exception) { }
