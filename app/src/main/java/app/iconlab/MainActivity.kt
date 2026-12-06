@@ -1,0 +1,159 @@
+package app.iconlab
+
+import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.*
+import android.graphics.drawable.Icon
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import java.io.File
+import java.io.FileOutputStream
+
+class MainActivity : ComponentActivity(), Actions {
+    private var ui by mutableStateOf(UiState())
+
+    private fun prefs() = IconWidget.prefs(this)
+    private fun visiblePx() = IconWidget.launcherIconPx(this).let { if (it > 0) it else (48 * resources.displayMetrics.density).toInt() }
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        enableEdgeToEdge()
+        ui = ui.copy(name = "", launcherIconDp = visiblePx() / resources.displayMetrics.density)
+        // Re-draw existing widgets with the current sizing so old pins pick up fixes.
+        try {
+            val am = getSystemService(AppWidgetManager::class.java)
+            for (id in am.getAppWidgetIds(ComponentName(this, IconWidget::class.java))) am.updateAppWidget(id, IconWidget.views(this, id))
+        } catch (e: Exception) { }
+        handle(intent)
+        setContent { IconLabTheme { IconLabScreen(ui, this) } }
+    }
+
+    // Coming back to the app from the home screen counts as opening it again: the name starts empty.
+    // Not for the image picker round trip or rotation, and not while editing a pinned icon.
+    private var picking = false
+    private var leftApp = false
+    override fun onStop() { super.onStop(); leftApp = !picking && !isChangingConfigurations }
+    override fun onStart() {
+        super.onStart()
+        if (leftApp && ui.editingId == null) ui = ui.copy(name = "")
+        leftApp = false
+        picking = false
+    }
+
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); handle(i) }
+
+    private fun handle(i: Intent?) {
+        val wid = i?.getIntExtra("widget_id", -1) ?: -1
+        if (wid > 0) {
+            val f = IconWidget.file(this, wid)
+            val sf = IconWidget.src(this, wid)
+            val base = if (sf.exists()) BitmapFactory.decodeFile(sf.path) else if (f.exists()) BitmapFactory.decodeFile(f.path) else null
+            val sh = runCatching { IconShape.valueOf(prefs().getString("ws_$wid", "") ?: "") }.getOrDefault(ui.shape)
+            ui = ui.copy(editingId = wid, image = null, editThumb = base, shape = sh,
+                name = prefs().getString("wl_$wid", "").orEmpty(),
+                status = "Editing this icon. Pick a new picture or change the name.")
+        } else if (i?.action == Intent.ACTION_MAIN && i.categories?.contains(Intent.CATEGORY_LAUNCHER) == true) {
+            ui = ui.copy(editingId = null, editThumb = null)
+        }
+        if (i?.action == Intent.ACTION_SEND) {
+            val u: Uri? = if (android.os.Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM)
+            if (u != null) load(u)
+        }
+    }
+
+    // ----- actions -----
+    override fun pick() {
+        picking = true
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "image/*" }, 7)
+    }
+    override fun onActivityResult(r: Int, c: Int, d: Intent?) {
+        super.onActivityResult(r, c, d)
+        if (r == 7 && c == Activity.RESULT_OK && d?.data != null) load(d.data!!)
+    }
+    override fun setShape(s: IconShape) { ui = ui.copy(shape = s) }
+    override fun setName(n: String) { ui = ui.copy(name = n) }
+    override fun submit() { if (ui.image != null || ui.editingId != null) confirmPin() }
+    override fun dismissStatus() { ui = ui.copy(status = null) }
+    override fun confirmPin() { val e = ui.editingId; if (e != null) updateWidget(e) else pinWidget() }
+
+    // ----- image handling -----
+    private fun load(u: Uri) {
+        try {
+            val src = ImageDecoder.createSource(contentResolver, u)
+            val bm = ImageDecoder.decodeBitmap(src) { dec, info, _ ->
+                dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val m = maxOf(info.size.width, info.size.height)
+                if (m > 4096) dec.setTargetSize(info.size.width * 4096 / m, info.size.height * 4096 / m)
+            }
+            val s = minOf(bm.width, bm.height)
+            val sq = Bitmap.createBitmap(bm, (bm.width - s) / 2, (bm.height - s) / 2, s, s)
+            ui = ui.copy(image = sq, status = if (s < 400) "This image is only ${s}px, so it will look soft. Use a larger one." else if (bm.width != bm.height) "Image was center-cropped to a square." else null)
+        } catch (e: Exception) { ui = ui.copy(status = "Could not open that image.") }
+    }
+
+    /** Anti-aliased mask: clipPath edges are jagged, so cut the shape with an AA alpha mask. */
+    private fun applyMask(img: Bitmap, path: Path): Bitmap {
+        val mask = Bitmap.createBitmap(img.width, img.height, Bitmap.Config.ARGB_8888)
+        Canvas(mask).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        val out = Bitmap.createBitmap(img.width, img.height, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        c.drawBitmap(img, 0f, 0f, null)
+        c.drawBitmap(mask, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
+        return out
+    }
+
+    private fun drawFit(c: Canvas, bm: Bitmap, box: Float, offX: Float, offY: Float) {
+        val d = box * ui.zoom
+        val o = (box - d) / 2f
+        val bm = if (bm.width > d * 2) IconWidget.downscale(bm, Math.ceil(d.toDouble()).toInt()) else bm
+        c.drawBitmap(bm, null, RectF(offX + o, offY + o, offX + o + d, offY + o + d), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    }
+
+    /** Shaped square (shape fills the bitmap): used for widgets and thumbnails. */
+    private fun shaped(px: Int, src: Bitmap = ui.image!!): Bitmap {
+        val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        drawFit(Canvas(out), src, px.toFloat(), 0f, 0f)
+        return applyMask(out, maskPath(ui.shape, 0f, 0f, px.toFloat()))
+    }
+
+    private fun save(bm: Bitmap, f: File) = FileOutputStream(f).use { bm.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    private fun thumbFile(id: String) = File(filesDir, "thumb_$id.png")
+
+    private fun pinWidget() {
+        val m = getSystemService(AppWidgetManager::class.java)
+        if (!m.isRequestPinAppWidgetSupported) { ui = ui.copy(status = "This launcher can't pin widgets."); return }
+        val pinned = shaped(1024)
+        save(pinned, IconWidget.pending(this))
+        save(IconWidget.downscale(ui.image!!, minOf(ui.image!!.width, 1536)), IconWidget.pendingSrc(this))
+        val preview = IconWidget.compose(this, pinned, ui.name, 0, 0)
+        if (android.os.Build.VERSION.SDK_INT >= 34) try {
+            m.setWidgetPreview(ComponentName(this, IconWidget::class.java), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, preview)
+        } catch (e: Exception) { }
+        prefs().edit().putString("pending_label", ui.name).putString("pending_shape", ui.shape.name).apply()
+        // The launcher's own dialog shows this instead of a blank cell.
+        m.requestPinAppWidget(ComponentName(this, IconWidget::class.java), Bundle().apply { putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, preview) }, null)
+        ui = ui.copy(status = "Confirm on the launcher prompt. Remove it later like any widget.")
+    }
+
+    private fun updateWidget(id: Int) {
+        val base = ui.image ?: ui.editThumb
+        if (base != null) save(shaped(1024, base), IconWidget.file(this, id))
+        if (ui.image != null) save(IconWidget.downscale(ui.image!!, minOf(ui.image!!.width, 1536)), IconWidget.src(this, id))
+        prefs().edit().putString("ws_$id", ui.shape.name).apply()
+        prefs().edit().putString("wl_$id", ui.name).apply()
+        getSystemService(AppWidgetManager::class.java).updateAppWidget(id, IconWidget.views(this, id))
+        ui = ui.copy(status = "Icon updated.", editThumb = base, image = null)
+    }
+}

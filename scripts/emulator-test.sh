@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Emulator test: install the debug build, then check (1) the name field starts empty on every
+# launch, (2) the add-to-home prompt appears and a widget gets pinned, (3) choosing Circle and
+# pressing Update icon changes the pinned widget. Evidence goes to emu-out/.
+set -u
+APK=app/build/outputs/apk/debug/app-debug.apk
+PKG=app.iconlab
+OUT=emu-out
+mkdir -p "$OUT"
+ui() { python3 scripts/ui.py "$@"; }
+fail() { echo "FAIL: $1"; adb exec-out screencap -p > "$OUT/fail.png" 2>/dev/null || true; adb shell cat /sdcard/ui.xml > "$OUT/fail-ui.xml" 2>/dev/null || true; adb logcat -d | grep -A25 'FATAL EXCEPTION' | head -40; exit 1; }
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
+wait_for() { # wait_for <seconds> <ui.py has args...>
+  local end=$(( $(date +%s) + $1 )); shift
+  while [ "$(date +%s)" -lt "$end" ]; do ui has "$@" && return 0; sleep 1; done; return 1
+}
+launch() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
+
+[ -f "$APK" ] || fail "debug APK missing"
+adb shell settings put global hide_error_dialogs 1
+adb install -r "$APK" >/dev/null || fail "install"
+adb logcat -c
+
+echo "== 1. name field resets on every open =="
+launch
+wait_for 30 text="Choose an image" || fail "app did not show the empty state"
+ui has text="No name" || fail "name field not empty on first open"
+ui tap cls=android.widget.EditText || fail "no name field to tap"
+sleep 1
+adb shell input text Zed
+sleep 1
+ui has text=Zed || fail "typed name not shown"
+shot name-typed
+adb shell am force-stop $PKG; sleep 1
+launch
+wait_for 30 text="Choose an image" || fail "app did not reopen"
+ui has text=Zed && fail "name survived a cold restart"
+ui has text="No name" || fail "name field not empty after cold restart"
+echo "cold restart: name reset OK"
+# warm reopen: type again, go home, open from the launcher while the process is alive
+ui tap cls=android.widget.EditText; sleep 1; adb shell input text Zed; sleep 1
+adb shell input keyevent KEYCODE_HOME; sleep 2
+launch; sleep 3
+if ui has text=Zed; then fail "name survived a warm reopen from the launcher"; fi
+echo "warm reopen: name reset OK"
+
+echo "== 2. share an image, open the add-to-home prompt =="
+python3 scripts/pngmaker.py "$OUT/test.png"
+adb push "$OUT/test.png" /data/local/tmp/iconlab-test.png >/dev/null
+adb shell content insert --uri content://media/external/images/media --bind _display_name:s:iconlab-test.png --bind mime_type:s:image/png --bind relative_path:s:Pictures >/dev/null
+ID=$(adb shell content query --uri content://media/external/images/media --projection _id:_display_name | tr -d '\r' | grep iconlab-test | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -1)
+[ -n "$ID" ] && adb shell "content write --uri content://media/external/images/media/$ID < /data/local/tmp/iconlab-test.png"
+[ -n "$ID" ] || fail "test image not in MediaStore"
+adb shell am start -a android.intent.action.SEND -t image/png -n $PKG/.MainActivity --grant-read-uri-permission --eu android.intent.extra.STREAM "content://media/external/images/media/$ID" >/dev/null
+wait_for 20 text="Add to home screen" || fail "pin button not shown"
+sleep 2
+shot image-loaded
+ui tap text="Add to home screen" last=1 || fail "pin button tap"
+sleep 4
+shot launcher-prompt
+adb shell cat /sdcard/ui.xml | tr '<' '\n' | grep -o 'text="[^"]*"' | head -20 | tee "$OUT/prompt-texts.txt"
+BTN=$(python3 - <<'PY'
+import subprocess, sys
+sys.path.insert(0, "scripts")
+import ui
+r = ui.dump()
+c = [n for n in ui.nodes(r, rx=r"^(Add|Add to home screen|ADD)$") if n.get("package") != "app.iconlab"]
+print(*ui.center(c[-1])) if c else print("")
+PY
+)
+[ -n "$BTN" ] || fail "launcher add-widget prompt button not found"
+adb shell input tap $BTN
+sleep 3
+adb shell input keyevent KEYCODE_HOME; sleep 2
+shot home-after-pin
+WID=$(adb shell dumpsys appwidget | grep -c "app.iconlab/app.iconlab.IconWidget")
+echo "widget providers listed: $WID"
+[ "$WID" -ge 1 ] || fail "no Icon Lab widget registered after pin"
+read L T R B < <(ui bounds cls=android.appwidget.AppWidgetHostView pkg=com.google.android.apps.nexuslauncher 2>/dev/null || echo "")
+[ -n "${L:-}" ] || fail "widget host view not found on the home screen"
+echo "widget bounds $L $T $R $B"
+python3 -m pip install -q pillow >/dev/null 2>&1
+cp "$OUT/home-after-pin.png" "$OUT/before.png"
+echo "$L $T $R $B" > "$OUT/widget-bounds.txt"
+
+echo "== 3. edit the pinned icon: Circle + Update icon =="
+ui tap cls=android.appwidget.AppWidgetHostView pkg=com.google.android.apps.nexuslauncher || fail "widget tap"
+wait_for 20 text="Update icon" || fail "edit screen not shown after tapping the widget"
+ui tap text="Circle" || fail "Circle tile not found"
+sleep 1
+shot edit-circle
+ui tap text="Update icon" last=1 || fail "update button tap"
+sleep 3
+adb shell input keyevent KEYCODE_HOME; sleep 3
+shot home-after-update
+python3 - "$OUT" <<'PY'
+import sys
+from PIL import Image
+out = sys.argv[1]
+L, T, R, B = map(int, open(f"{out}/widget-bounds.txt").read().split())
+a = Image.open(f"{out}/before.png").convert("RGB")
+b = Image.open(f"{out}/home-after-update.png").convert("RGB")
+w, h = R - L, B - T
+def px(im, fx, fy): return im.getpixel((L + int(w * fx), T + int(h * fy)))
+pts = [(0.1, 0.1), (0.9, 0.1), (0.1, 0.9), (0.9, 0.9)]
+diff = sum(sum(abs(p - q) for p, q in zip(px(a, *pt), px(b, *pt))) for pt in pts)
+mid = sum(abs(p - q) for p, q in zip(px(a, 0.3, 0.3), px(b, 0.3, 0.3)))
+print("corner diff", diff, "inner diff", mid)
+for name, im in (("before", a), ("after", b)):
+    im.crop((L, T, R, B)).save(f"{out}/widget-{name}.png")
+sys.exit(0 if diff > 120 else 3)
+PY
+[ $? -eq 0 ] || fail "pinned widget did not change after Circle + Update icon"
+if adb logcat -d | grep -q 'FATAL EXCEPTION'; then fail "crash during the run"; fi
+echo "emulator test OK"
