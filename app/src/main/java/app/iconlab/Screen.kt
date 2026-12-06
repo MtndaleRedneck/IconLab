@@ -63,6 +63,8 @@ interface Actions {
     fun sendFeedback()
     fun setAccent(c: Color)
     fun checkForUpdates()
+    fun setVibrate(on: Boolean)
+    fun openPrivateForm()
 }
 
 // ---------- primitives ----------
@@ -91,11 +93,19 @@ fun IconArt(bmp: Bitmap?, shape: IconShape, zoom: Float, size: Dp, modifier: Mod
 @Composable
 fun Label(text: String, modifier: Modifier = Modifier) = Text(text.uppercase(), style = T.Label, modifier = modifier)
 
+/** A light tick on press while Vibrate is on, like BingeMote's tapHaptic. */
+@Composable
+fun rememberTap(): () -> Unit {
+    val view = androidx.compose.ui.platform.LocalView.current
+    return { if (Feel.vibrate) view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP) }
+}
+
 @Composable
 fun TextAction(text: String, enabled: Boolean = true, color: Color = C.Accent, onClick: () -> Unit) {
+    val tap = rememberTap()
     Text(
         text, style = T.BodyStrong.copy(color = if (enabled) color else C.Muted, fontSize = 14.sp),
-        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp)
+        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled) { tap(); onClick() }.padding(horizontal = 12.dp, vertical = 8.dp)
     )
 }
 
@@ -135,6 +145,7 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
 fun PrimaryButton(text: String, enabled: Boolean, modifier: Modifier = Modifier, corner: Dp = 18.dp, minHeight: Dp = 60.dp, fontSize: TextUnit = 20.sp, onClick: () -> Unit) {
     // Ombre: vertical gradient, top = accent lightened 20%, bottom = accent. Corners 18dp like BingeMote's buttons
     // (14dp on its compact Settings buttons), 6dp shadow at rest, 2dp pressed, pressed shrinks to 0.94 with a 15% black overlay.
+    val tap = rememberTap()
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.94f else 1f, tween(if (pressed) 90 else 120), label = "press")
@@ -144,7 +155,7 @@ fun PrimaryButton(text: String, enabled: Boolean, modifier: Modifier = Modifier,
             .shadow(if (!enabled) 0.dp else if (pressed) 2.dp else 6.dp, shape)
             .clip(shape)
             .background(if (enabled) Brush.verticalGradient(listOf(C.AccentTop, C.Accent)) else SolidColor(C.Raised))
-            .clickable(interactionSource = src, indication = null, enabled = enabled, onClick = onClick),
+            .clickable(interactionSource = src, indication = null, enabled = enabled) { tap(); onClick() },
         contentAlignment = Alignment.Center
     ) {
         Text(text, style = T.Heading.copy(fontSize = fontSize, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = if (enabled) C.OnAccent else C.Muted))
@@ -272,19 +283,21 @@ fun SectionCard(title: String, modifier: Modifier = Modifier, trailing: (@Compos
 /** The dark rounded-square tile BingeMote uses for back and gear: 40dp, corner 32/3 dp. */
 @Composable
 fun HeaderTile(label: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val tap = rememberTap()
     Box(
         Modifier.size(40.dp).clip(RoundedCornerShape((32f / 3f).dp)).background(C.HeaderBtn)
-            .clickable(onClickLabel = label, role = Role.Button) { onClick() },
+            .clickable(onClickLabel = label, role = Role.Button) { tap(); onClick() },
         contentAlignment = Alignment.Center
     ) { content() }
 }
 
 @Composable
 fun ImageCard(s: UiState, a: Actions, modifier: Modifier = Modifier) {
+    val tap = rememberTap()
     SectionCard(if (s.editingId != null) "Editing pinned icon" else "Your image", modifier, trailing = { if (s.image != null || s.editingId != null) Box(Modifier.offset(x = 12.dp)) { TextAction("Change") { a.pick() } } }) {
         Box(
             Modifier.fillMaxWidth().weight(1f).heightIn(min = 120.dp).clip(RoundedCornerShape(18.dp)).background(C.Bg)
-                .clickable { a.pick() },
+                .clickable { tap(); a.pick() },
             contentAlignment = Alignment.Center
         ) {
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -312,6 +325,7 @@ fun ImageCard(s: UiState, a: Actions, modifier: Modifier = Modifier) {
 
 @Composable
 fun ShapeCard(s: UiState, a: Actions) {
+    val tap = rememberTap()
     run {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             IconShape.values().forEach { sh ->
@@ -319,7 +333,7 @@ fun ShapeCard(s: UiState, a: Actions) {
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
                         .background(Brush.verticalGradient(if (on) listOf(C.AccentTop, C.Accent) else listOf(C.Tile, C.Raised)))
-                        .clickable { a.setShape(sh) }.padding(vertical = 12.dp),
+                        .clickable { tap(); a.setShape(sh) }.padding(vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     IconArt(s.image ?: s.editThumb, sh, 1f, s.launcherIconDp.dp)

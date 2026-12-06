@@ -13,6 +13,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+/** "Vibrate on press": on by default, saved in prefs "ui". */
+object Feel { var vibrate by mutableStateOf(true) }
+
 object C {
     // Design Language palette: gray backgrounds (never AMOLED black), the accent is the only loud thing.
     val Bg = Color(0xFF1B1B1E)
@@ -28,6 +31,8 @@ object C {
     val AccentTop: Color get() = Color(picked.red + (1f - picked.red) * 0.2f, picked.green + (1f - picked.green) * 0.2f, picked.blue + (1f - picked.blue) * 0.2f)
     val OnAccent = Color(0xFF0C0C0E)  // label on accent fills, as in the other apps
     val HeaderBtn = Color(0xFF232328) // back / gear tile, as in BingeMote
+    val TrackGray = Color(0xFF4A4A52)
+    val ThumbDark = Color(0xFF1B1B1E)
     val Tile = Color(0xFF363640)      // raised tile top, one step above Raised
 }
 
