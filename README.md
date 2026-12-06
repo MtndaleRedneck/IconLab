@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/readme-icon.png" alt="Icon Lab icon" width="96"></p>
+<p align="center"><img src="docs/readme-icon.png?v=2" alt="Icon Lab icon" width="96"></p>
 
 # Icon Lab
 
