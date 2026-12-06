@@ -1,12 +1,11 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("app.cash.paparazzi")
 }
 android {
     namespace = "app.iconlab"
-    compileSdk = 35
+    compileSdk = 37
     defaultConfig {
         applicationId = "app.iconlab"
         minSdk = 26
@@ -15,16 +14,28 @@ android {
         versionName = "1.0"
     }
     buildFeatures { compose = true }
-    buildTypes { release { isMinifyEnabled = false } }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        // CI-only: the shrunk release code, signed with the debug key so an emulator can install it.
+        create("shrunk") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
+    }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    kotlinOptions { jvmTarget = "17" }
+    // Built-in Kotlin (AGP 9): jvmTarget follows compileOptions.targetCompatibility (17 above).
 }
 dependencies {
-    val bom = platform("androidx.compose:compose-bom:2024.12.01")
+    val bom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(bom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.activity:activity-compose:1.12.0")
     testImplementation("junit:junit:4.13.2")
 }
