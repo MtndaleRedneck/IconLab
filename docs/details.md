@@ -9,7 +9,7 @@ Captured by CI from the debug build running on an Android emulator. Visually che
 | | |
 |---|---|
 | ![Main screen with a picture loaded](screenshots/image-loaded.png) | ![Name field filled](screenshots/name-typed.png) |
-| ![Circle shape selected](screenshots/edit-circle.png) | |
+| ![Circle shape selected](screenshots/edit-circle.png) | ![Settings with accent color and update check](screenshots/settings.png) |
 
 ## Building
 
@@ -23,7 +23,7 @@ Java 21 and the Android SDK are required. CI also runs an emulator test (`script
 ## Privacy
 
 - No accounts, no analytics, no backend. Pictures you pick never leave the phone.
-- The app's only network request is the update check: each time it opens, it asks api.github.com for this app's public releases list. There is no switch to turn it off. Nothing about you or your pictures is sent. An update only downloads after you accept the update prompt.
+- The app's only network request is the update check: each time it is opened from scratch, it asks api.github.com for this app's public releases list. There is no switch to turn it off. Nothing about you or your pictures is sent. An update only downloads after you accept the update prompt.
 - Feedback opens a GitHub issue page or the private form in your browser with the message and device details you can see in the preview; nothing is sent until you submit it there.
 - The pinned icons are 1x1 widgets whose images live in the app's private storage; remove them like any widget.
 
