@@ -140,7 +140,7 @@ class MainActivity : ComponentActivity(), Actions {
         save(pinned, IconWidget.pending(this))
         save(IconWidget.downscale(ui.image!!, minOf(ui.image!!.width, 1536)), IconWidget.pendingSrc(this))
         val preview = IconWidget.compose(this, pinned, ui.name, 0, 0)
-        if (android.os.Build.VERSION.SDK_INT >= 34) try {
+        if (android.os.Build.VERSION.SDK_INT >= 35) try {
             m.setWidgetPreview(ComponentName(this, IconWidget::class.java), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, preview)
         } catch (e: Exception) { }
         prefs().edit().putString("pending_label", ui.name).putString("pending_shape", ui.shape.name).apply()
