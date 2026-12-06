@@ -24,7 +24,8 @@ data class UpdateInfo(
  * failure ends quietly or with a plain message.
  */
 object Updater {
-    const val API = "https://api.github.com/repos/" + "MtndaleRedneck" + "/IconLab/releases?per_page=30"
+    private const val OWNER = "MtndaleRedneck"
+    const val API = "https://api.github.com/repos/$OWNER/IconLab/releases?per_page=30"
     /** Icon Lab release tags are plain "v1.0" style. */
     const val TAG_PREFIX = "v"
     private const val DOWNLOAD_PREFIX = "https://github.com/MtndaleRedneck/IconLab/releases/download/"
