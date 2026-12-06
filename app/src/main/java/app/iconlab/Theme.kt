@@ -22,11 +22,12 @@ object C {
     val Text = Color(0xFFF5F5F7)
     val Muted = Color(0xFFA0A0AA)   // higher contrast gray text
     /** The user's accent pick (Settings). Sage is the default shared swatch. */
-    var picked by mutableStateOf(Color(0xFF6F9C7E))
+    var picked by mutableStateOf(Color(0xFF6F9C7E))  // Sage default (v1.0 look)
     val Accent: Color get() = picked
     /** Accent lightened 20% per channel, c + (1 - c) * 0.20: the top of the ombre. Always derived, never hardcoded. */
     val AccentTop: Color get() = Color(picked.red + (1f - picked.red) * 0.2f, picked.green + (1f - picked.green) * 0.2f, picked.blue + (1f - picked.blue) * 0.2f)
     val OnAccent = Color(0xFF0C0C0E)  // label on accent fills, as in the other apps
+    val HeaderBtn = Color(0xFF232328) // back / gear tile, as in BingeMote
     val Tile = Color(0xFF363640)      // raised tile top, one step above Raised
 }
 
@@ -49,9 +50,8 @@ fun IconLabTheme(content: @Composable () -> Unit) {
     )
 }
 
-/** The shared swatches from the Design Language doc. */
+/** The shared swatches, same eight and same order as BingeMote's picker. */
 val AccentSwatches: List<Pair<String, Color>> = listOf(
-    "Sage" to Color(0xFF6F9C7E), "Dusty blue" to Color(0xFF7BAFDB), "Gray-green" to Color(0xFF83A2A4),
-    "Terracotta" to Color(0xFFB8735C), "Mauve" to Color(0xFFB3838F), "Indigo" to Color(0xFF8C8FC0),
-    "Taupe" to Color(0xFFA89A8C), "Orange" to Color(0xFFF97C02), "Burnt orange" to Color(0xFFCC5500),
+    "Orange" to Color(0xFFF97C02), "Sage" to Color(0xFF6F9C7E), "Dusty blue" to Color(0xFF7BAFDB), "Gray-green" to Color(0xFF83A2A4),
+    "Terracotta" to Color(0xFFB8735C), "Mauve" to Color(0xFFB3838F), "Indigo" to Color(0xFF8C8FC0), "Taupe" to Color(0xFFA89A8C),
 )
