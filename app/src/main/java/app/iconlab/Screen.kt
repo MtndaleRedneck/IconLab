@@ -39,7 +39,14 @@ data class UiState(
     val guides: Boolean = false,
     val status: String? = null,
     val launcherIconDp: Float = 48f,
+    val page: Page = Page.MAIN,
+    val feedbackText: String = "",
+    val version: String = "",
+    val checking: Boolean = false,
+    val updateResult: String? = null,
 )
+
+enum class Page { MAIN, SETTINGS, FEEDBACK }
 
 interface Actions {
     fun pick()
@@ -48,6 +55,13 @@ interface Actions {
     fun submit()
     fun confirmPin()
     fun dismissStatus()
+    fun openSettings()
+    fun openFeedbackPage()
+    fun back()
+    fun setFeedbackText(t: String)
+    fun sendFeedback()
+    fun setAccent(c: Color)
+    fun checkForUpdates()
 }
 
 // ---------- primitives ----------
@@ -117,22 +131,22 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
 }
 
 @Composable
-fun PrimaryButton(text: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    // Ombre: vertical gradient, top = accent lightened 20%, bottom = accent. 32dp pill corners, 6dp shadow at rest,
-    // 2dp pressed, pressed shrinks to 0.94 with a 15% black overlay.
+fun PrimaryButton(text: String, enabled: Boolean, modifier: Modifier = Modifier, corner: Dp = 18.dp, minHeight: Dp = 60.dp, fontSize: TextUnit = 20.sp, onClick: () -> Unit) {
+    // Ombre: vertical gradient, top = accent lightened 20%, bottom = accent. Corners 18dp like BingeMote's buttons
+    // (14dp on its compact Settings buttons), 6dp shadow at rest, 2dp pressed, pressed shrinks to 0.94 with a 15% black overlay.
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.94f else 1f, tween(if (pressed) 90 else 120), label = "press")
-    val shape = RoundedCornerShape(32.dp)
+    val shape = RoundedCornerShape(corner)
     Box(
-        modifier.heightIn(min = 60.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+        modifier.heightIn(min = minHeight).graphicsLayer { scaleX = scale; scaleY = scale }
             .shadow(if (!enabled) 0.dp else if (pressed) 2.dp else 6.dp, shape)
             .clip(shape)
             .background(if (enabled) Brush.verticalGradient(listOf(C.AccentTop, C.Accent)) else SolidColor(C.Raised))
             .clickable(interactionSource = src, indication = null, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, style = T.Heading.copy(fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = if (enabled) C.OnAccent else C.Muted))
+        Text(text, style = T.Heading.copy(fontSize = fontSize, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = if (enabled) C.OnAccent else C.Muted))
         if (pressed && enabled) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.15f)))
     }
 }
@@ -146,7 +160,7 @@ fun Modifier.dashedBorder(radius: Dp, color: Color = C.Outline) = this.drawBehin
 
 // ---------- outline glyphs (thin stroke, rounded caps and corners) ----------
 
-enum class Glyph { IMAGE, SHAPES, FIT, TEXT, PIN, STACK }
+enum class Glyph { IMAGE, SHAPES, FIT, TEXT, PIN, STACK, GEAR, BACK, CHEVRON, PALETTE, CHAT, REFRESH }
 
 @Composable
 fun GlyphIcon(g: Glyph, color: Color = C.Muted, size: Dp = 20.dp) {
@@ -193,6 +207,43 @@ fun GlyphIcon(g: Glyph, color: Color = C.Muted, size: Dp = 20.dp) {
             Glyph.STACK -> {
                 rr(3f, 3f, 12f, 12f, 3.5f)
                 rr(9f, 9f, 12f, 12f, 3.5f)
+            }
+            Glyph.GEAR -> {
+                val p = Path()
+                val n = 32
+                for (i in 0 until n) {
+                    val a = (i * 2.0 * Math.PI / n).toFloat()
+                    val r = if ((i % 4) < 2) 9.2f else 7.2f
+                    val x = (12f + r * kotlin.math.cos(a)) * u; val y = (12f + r * kotlin.math.sin(a)) * u
+                    if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+                }
+                p.close()
+                drawPath(p, color, style = st)
+                drawCircle(color, 3.2f * u, Offset(12f * u, 12f * u), style = st)
+            }
+            Glyph.BACK -> {
+                val p = Path().apply { moveTo(19f * u, 12f * u); lineTo(5f * u, 12f * u); moveTo(11f * u, 6f * u); lineTo(5f * u, 12f * u); lineTo(11f * u, 18f * u) }
+                drawPath(p, color, style = st)
+            }
+            Glyph.CHEVRON -> {
+                val p = Path().apply { moveTo(9f * u, 5f * u); lineTo(16f * u, 12f * u); lineTo(9f * u, 19f * u) }
+                drawPath(p, color, style = st)
+            }
+            Glyph.PALETTE -> {
+                drawCircle(color, 8.5f * u, Offset(12f * u, 12f * u), style = st)
+                drawCircle(color, 1.3f * u, Offset(8.5f * u, 10f * u), style = st)
+                drawCircle(color, 1.3f * u, Offset(12f * u, 7.8f * u), style = st)
+                drawCircle(color, 1.3f * u, Offset(15.8f * u, 10f * u), style = st)
+            }
+            Glyph.CHAT -> {
+                rr(3f, 4f, 18f, 13f, 4f)
+                val p = Path().apply { moveTo(9f * u, 17f * u); lineTo(9f * u, 21f * u); lineTo(13f * u, 17f * u) }
+                drawPath(p, color, style = st)
+            }
+            Glyph.REFRESH -> {
+                drawArc(color, 40f, 280f, false, Offset(4.5f * u, 4.5f * u), Size(15f * u, 15f * u), style = st)
+                val p = Path().apply { moveTo(17f * u, 3.5f * u); lineTo(17.5f * u, 7.8f * u); lineTo(13.2f * u, 7.4f * u) }
+                drawPath(p, color, style = st)
             }
         }
     }
@@ -259,7 +310,7 @@ fun ShapeCard(s: UiState, a: Actions) {
                         .clickable { a.setShape(sh) }.padding(vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    IconArt(s.image, sh, 1f, s.launcherIconDp.dp)
+                    IconArt(s.image ?: s.editThumb, sh, 1f, s.launcherIconDp.dp)
                     Spacer(Modifier.height(10.dp))
                     Text(sh.label, style = T.Caption.copy(fontSize = 11.sp, color = if (on) C.OnAccent else C.Muted), maxLines = 1)
                 }
@@ -288,12 +339,20 @@ fun NameCard(s: UiState, a: Actions) {
 
 @Composable
 fun IconLabScreen(s: UiState, a: Actions, initialScroll: Int = 0) {
+    if (s.page == Page.SETTINGS) { SettingsScreen(s, a); return }
+    if (s.page == Page.FEEDBACK) { FeedbackScreen(s, a); return }
     Box(Modifier.fillMaxSize().background(C.Bg)) {
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).imePadding()
                 .padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(44.dp).offset(x = 8.dp).clip(CircleShape).clickable(onClickLabel = "Settings") { a.openSettings() },
+                    contentAlignment = Alignment.Center
+                ) { GlyphIcon(Glyph.GEAR, C.Accent, 26.dp) }
+            }
             ImageCard(s, a, Modifier.weight(1f))
             NameCard(s, a)
             PrimaryButton(if (s.editingId != null) "Update icon" else "Add to home screen", s.image != null || s.editingId != null, Modifier.fillMaxWidth()) { a.submit() }
