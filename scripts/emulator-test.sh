@@ -81,7 +81,7 @@ shot home-after-pin
 WID=$(adb shell dumpsys appwidget | grep -c "app.iconlab/app.iconlab.IconWidget")
 echo "widget providers listed: $WID"
 [ "$WID" -ge 1 ] || fail "no Icon Lab widget registered after pin"
-read L T R B < <(ui bounds cls=android.appwidget.AppWidgetHostView pkg=com.google.android.apps.nexuslauncher 2>/dev/null || echo "")
+read L T R B < <(ui bounds clsrx=AppWidgetHostView 2>/dev/null || echo "")
 [ -n "${L:-}" ] || fail "widget host view not found on the home screen"
 echo "widget bounds $L $T $R $B"
 python3 -m pip install -q pillow >/dev/null 2>&1
@@ -89,7 +89,7 @@ cp "$OUT/home-after-pin.png" "$OUT/before.png"
 echo "$L $T $R $B" > "$OUT/widget-bounds.txt"
 
 echo "== 3. edit the pinned icon: Circle + Update icon =="
-ui tap cls=android.appwidget.AppWidgetHostView pkg=com.google.android.apps.nexuslauncher || fail "widget tap"
+ui tap clsrx=AppWidgetHostView || fail "widget tap"
 wait_for 20 has text="Update icon" || fail "edit screen not shown after tapping the widget"
 ui tap text="Circle" || fail "Circle tile not found"
 sleep 1
