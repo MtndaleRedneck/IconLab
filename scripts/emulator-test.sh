@@ -91,7 +91,8 @@ echo "$L $T $R $B" > "$OUT/widget-bounds.txt"
 echo "== 3. edit the pinned icon: Circle + Update icon =="
 ui tap clsrx=AppWidgetHostView || fail "widget tap"
 wait_for 20 has text="Update icon" || fail "edit screen not shown after tapping the widget"
-ui tap text="Circle" || fail "Circle tile not found"
+adb shell input keyevent KEYCODE_ESCAPE; sleep 1
+wait_for 10 tap text="Circle" || fail "Circle tile not found"
 sleep 1
 shot edit-circle
 ui tap text="Update icon" last=1 || fail "update button tap"
