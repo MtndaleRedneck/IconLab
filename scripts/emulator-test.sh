@@ -60,6 +60,19 @@ adb shell am start -a android.intent.action.SEND -t image/png -n $PKG/.MainActiv
 wait_for 30 hasbtn text="Add to home screen" || { adb logcat -d -s IconLab:D AndroidRuntime:E | tail -60; fail "image did not load (add button stayed disabled)"; }
 sleep 2
 shot image-loaded
+# rotation must not lose the session: type a name, rotate, check both survive
+ui tap cls=android.widget.EditText || fail "no name field to tap (rotation check)"
+sleep 1
+adb shell input text Zed; sleep 1
+adb shell input keyevent KEYCODE_ESCAPE; sleep 1
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1; sleep 4
+ui has text=Zed cls=android.widget.EditText || fail "rotation lost the typed name"
+wait_for 15 hasbtn text="Add to home screen" || fail "rotation lost the loaded image"
+adb shell settings put system user_rotation 0; sleep 4
+adb shell input keyevent KEYCODE_ESCAPE; sleep 1
+ui has text=Zed cls=android.widget.EditText || fail "rotate-back lost the typed name"
+echo "rotation: session kept OK"
 ui tapbtn text="Add to home screen" || fail "pin button tap"
 sleep 4
 shot launcher-prompt
