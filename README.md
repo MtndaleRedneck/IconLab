@@ -16,11 +16,11 @@ Icon Lab shows how a picture will look as an app icon on your home screen, in ev
 
 **Update.** Tap an icon you already added to open it in Icon Lab, change the picture, shape or name, and press Update icon.
 
-Android 8.0 (API 26) and up. You need a launcher that supports pinning widgets.
-
 ## Install
 
-There is no published APK; build it from source.
+1. Download the APK from the [latest release](../../releases/latest) on your phone.
+2. Open it and allow installs from your browser when Android asks.
+3. Open Icon Lab, pick a picture and add it to your home screen.
 
 More detail on design, privacy, and building is in [docs/details.md](docs/details.md).
 
