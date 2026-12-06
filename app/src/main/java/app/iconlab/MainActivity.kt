@@ -109,8 +109,7 @@ class MainActivity : ComponentActivity(), Actions {
             val base = if (sf.exists()) BitmapFactory.decodeFile(sf.path) else if (f.exists()) BitmapFactory.decodeFile(f.path) else null
             val sh = runCatching { IconShape.valueOf(prefs().getString("ws_$wid", "") ?: "") }.getOrDefault(ui.shape)
             ui = ui.copy(editingId = wid, image = null, editThumb = base, shape = sh,
-                name = prefs().getString("wl_$wid", "").orEmpty(),
-                status = "Editing this icon. Pick a new picture or change the name.")
+                name = prefs().getString("wl_$wid", "").orEmpty(), status = null)
         } else if (i?.action == Intent.ACTION_MAIN && i.categories?.contains(Intent.CATEGORY_LAUNCHER) == true) {
             ui = ui.copy(editingId = null, editThumb = null)
         }
@@ -132,7 +131,14 @@ class MainActivity : ComponentActivity(), Actions {
         if (r == 7 && c == Activity.RESULT_OK && d?.data != null) load(d.data!!)
     }
     override fun setShape(s: IconShape) { ui = ui.copy(shape = s) }
-    override fun setName(n: String) { ui = ui.copy(name = n) }
+    override fun setName(n: String) { ui = ui.copy(name = capWords(n)) }
+    /** First letter of the name and of every word after a space is a capital. Length never changes, so the cursor stays put. */
+    private fun capWords(n: String): String {
+        val sb = StringBuilder(n.length)
+        var start = true
+        for (ch in n) { sb.append(if (start) ch.uppercaseChar() else ch); start = ch == ' ' }
+        return sb.toString()
+    }
     override fun submit() { if (ui.image != null || ui.editingId != null) confirmPin() }
     override fun dismissStatus() { ui = ui.copy(status = null) }
     override fun openSettings() { ui = ui.copy(page = Page.SETTINGS) }
@@ -225,7 +231,8 @@ class MainActivity : ComponentActivity(), Actions {
         val pinned = shaped(1024)
         save(pinned, IconWidget.pending(this))
         save(IconWidget.downscale(ui.image!!, minOf(ui.image!!.width, 1536)), IconWidget.pendingSrc(this))
-        val preview = IconWidget.compose(this, pinned, ui.name, 0, 0)
+        // Small preview: just the icon and its name at launcher size, no extra cell padding, so the launcher's prompt stays compact.
+        val preview = IconWidget.compose(this, pinned, ui.name, 56, 72, extraDp = 0)
         if (android.os.Build.VERSION.SDK_INT >= 35) try {
             m.setWidgetPreview(ComponentName(this, IconWidget::class.java), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, preview)
         } catch (e: Exception) { }
