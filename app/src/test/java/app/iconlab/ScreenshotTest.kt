@@ -7,7 +7,8 @@ import org.junit.Rule
 import org.junit.Test
 
 class ScreenshotTest {
-    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5)
+    // Ezzy's phone: Galaxy S22 Ultra at its default 1080x2316 screen, 450 dpi (384x824 dp).
+    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 1080, screenHeight = 2316, xdpi = 450, ydpi = 450, density = com.android.resources.Density(450)))
 
     private fun art(): Bitmap {
         val b = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
@@ -26,6 +27,9 @@ class ScreenshotTest {
         override fun setName(n: String) {}
         override fun submit() {}
         override fun confirmPin() {}; override fun dismissStatus() {}
+        override fun openSettings() {}; override fun openFeedbackPage() {}; override fun back() {}
+        override fun setFeedbackText(t: String) {}; override fun sendFeedback() {}
+        override fun setAccent(c: androidx.compose.ui.graphics.Color) {}; override fun checkForUpdates() {}
     }
 
     private fun shot(s: UiState, scroll: Int = 0) = paparazzi.snapshot { IconLabTheme { IconLabScreen(s, noop, scroll) } }
@@ -33,4 +37,10 @@ class ScreenshotTest {
     @Test fun empty() = shot(UiState())
     @Test fun loaded() = shot(UiState(image = art(), name = "Podcasts"))
     @Test fun editing() = shot(UiState(editingId = 5, editThumb = art(), name = "Podcasts", status = "Editing this icon. Pick a new picture or change the name."))
+
+    @Test fun settings() = shot(UiState(page = Page.SETTINGS, version = "1.0.1"))
+    @Test fun settingsUpToDate() = shot(UiState(page = Page.SETTINGS, version = "1.0.1", updateResult = "You're up to date."))
+    @Test fun feedback() = shot(UiState(page = Page.FEEDBACK, version = "1.0.1", feedbackText = "The shape tiles looked empty while editing."))
+    @Test fun loadedAccentBlue() { C.accent = androidx.compose.ui.graphics.Color(0xFF7BAFDB); try { shot(UiState(image = art(), name = "Podcasts")) } finally { C.accent = androidx.compose.ui.graphics.Color(0xFF6F9C7E) } }
+    @Test fun settingsAccentBlue() { C.accent = androidx.compose.ui.graphics.Color(0xFF7BAFDB); try { shot(UiState(page = Page.SETTINGS, version = "1.0.1")) } finally { C.accent = androidx.compose.ui.graphics.Color(0xFF6F9C7E) } }
 }

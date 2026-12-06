@@ -4,6 +4,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -18,8 +21,11 @@ object C {
     val Outline = Color(0xFF3A3A43)
     val Text = Color(0xFFF5F5F7)
     val Muted = Color(0xFFA0A0AA)   // higher contrast gray text
-    val Accent = Color(0xFF6F9C7E)  // sage, the shared default swatch
-    val AccentTop = Color(0xFF8CB098) // accent lightened 20% per channel: top of the ombre
+    /** The user's accent pick (Settings). Sage is the default shared swatch. */
+    var accent by mutableStateOf(Color(0xFF6F9C7E))
+    val Accent: Color get() = accent
+    /** Accent lightened 20% per channel, c + (1 - c) * 0.20: the top of the ombre. Always derived, never hardcoded. */
+    val AccentTop: Color get() = Color(accent.red + (1f - accent.red) * 0.2f, accent.green + (1f - accent.green) * 0.2f, accent.blue + (1f - accent.blue) * 0.2f)
     val OnAccent = Color(0xFF0C0C0E)  // label on accent fills, as in the other apps
     val Tile = Color(0xFF363640)      // raised tile top, one step above Raised
 }
@@ -42,3 +48,10 @@ fun IconLabTheme(content: @Composable () -> Unit) {
         content = content
     )
 }
+
+/** The shared swatches from the Design Language doc. */
+val AccentSwatches: List<Pair<String, Color>> = listOf(
+    "Sage" to Color(0xFF6F9C7E), "Dusty blue" to Color(0xFF7BAFDB), "Gray-green" to Color(0xFF83A2A4),
+    "Terracotta" to Color(0xFFB8735C), "Mauve" to Color(0xFFB3838F), "Indigo" to Color(0xFF8C8FC0),
+    "Taupe" to Color(0xFFA89A8C), "Orange" to Color(0xFFF97C02), "Burnt orange" to Color(0xFFCC5500),
+)
