@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity(), Actions {
     override fun setFeedbackText(t: String) { ui = ui.copy(feedbackText = t.take(3000)) }
     override fun sendFeedback() {
         if (ui.feedbackText.isBlank()) return
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Feedback.githubUrl(ui.feedbackText, Feedback.context(ui.version)))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Feedback.githubUrl(ui.feedbackText, Feedback.context(ui.version, this)))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
     override fun setAccent(c: androidx.compose.ui.graphics.Color) {
         C.picked = c
