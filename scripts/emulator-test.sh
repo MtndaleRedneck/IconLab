@@ -3,7 +3,7 @@
 # launch, (2) the add-to-home prompt appears and a widget gets pinned, (3) choosing Circle and
 # pressing Update icon changes the pinned widget. Evidence goes to emu-out/.
 set -u
-APK=app/build/outputs/apk/debug/app-debug.apk
+APK=app/build/outputs/apk/shrunk/app-shrunk.apk
 PKG=app.iconlab
 OUT=emu-out
 mkdir -p "$OUT"
