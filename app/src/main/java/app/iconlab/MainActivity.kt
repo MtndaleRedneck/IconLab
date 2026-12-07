@@ -166,6 +166,7 @@ class MainActivity : ComponentActivity(), Actions {
         if (ui.feedbackText.isBlank()) { Toast.makeText(this, "Write your message first.", Toast.LENGTH_SHORT).show(); return }
         openLink(Feedback.formUrl(ui.feedbackText, Feedback.context(ui.version, this)))
     }
+    override fun clearUpdateResult() { ui = ui.copy(updateResult = null) }
     override fun checkForUpdates() {
         if (ui.checking) return
         ui = ui.copy(checking = true, updateResult = null)
@@ -237,7 +238,7 @@ class MainActivity : ComponentActivity(), Actions {
         val iconDp = IconWidget.launcherIconPx(this) / dens
         // Canvas = launcher icon + 4dp gap + 18dp name line, plus 4dp on every side, so nothing clips.
         // Samsung's "Add to Home screen?" dialog scales the preview up to fill its box, so the icon is drawn small inside a
-        // large transparent square (about 28% of its width) at double resolution: it then shows small and stays sharp.
+        // large transparent square (about 17% of its width) at double resolution: it then shows small and stays sharp.
         val big = android.os.Build.MANUFACTURER.equals("samsung", ignoreCase = true) || prefs().getBoolean("force_big_preview", false)
         val preview = if (big) RemoteViews(packageName, R.layout.widget_preview).also { v -> IconWidget.bigPreviewBitmap(this, pinned, ui.name)?.let { v.setImageViewBitmap(R.id.img, it) } }
             else IconWidget.compose(this, pinned, ui.name, Math.ceil(iconDp + 8.0).toInt(), Math.ceil(iconDp + 22.0 + 8.0).toInt(), extraDp = 0, layoutRes = R.layout.widget_preview)

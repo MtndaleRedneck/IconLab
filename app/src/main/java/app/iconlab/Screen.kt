@@ -1,5 +1,8 @@
 package app.iconlab
 
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import android.graphics.Bitmap
 import androidx.compose.foundation.*
 import androidx.compose.animation.core.animateFloatAsState
@@ -65,6 +68,7 @@ interface Actions {
     fun sendFeedback()
     fun setAccent(c: Color)
     fun checkForUpdates()
+    fun clearUpdateResult()
     fun setVibrate(on: Boolean)
     fun openPrivateForm()
 }
@@ -391,13 +395,10 @@ fun IconLabScreen(s: UiState, a: Actions, initialScroll: Int = 0) {
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
-                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_background), null, Modifier.fillMaxSize())
-                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize())
-                }
+                AppIcon(34.dp)
                 Spacer(Modifier.width(10.dp))
                 Text("Icon Lab", style = T.Heading.copy(fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), modifier = Modifier.weight(1f))
-                HeaderTile("Settings", a::openSettings) { GlyphIcon(Glyph.GEAR, C.Accent, 24.dp) }
+                HeaderTile("Settings", a::openSettings) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Settings, contentDescription = null, tint = C.Accent) }
             }
             ImageCard(s, a, Modifier.weight(1f))
             NameCard(s, a)
@@ -413,5 +414,28 @@ fun IconLabScreen(s: UiState, a: Actions, initialScroll: Int = 0) {
                 )
             }
         }
+    }
+}
+
+/**
+ * Header app icon, the same as BingeMote's: the app's own launcher adaptive icon, drawn through the phone's own icon mask,
+ * so it is exactly the icon on the home screen. No manual cropping.
+ */
+@Composable
+fun AppIcon(size: Dp = 34.dp, modifier: Modifier = Modifier) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val drawable = androidx.compose.runtime.remember(ctx.resources.configuration) {
+        val d = androidx.core.content.ContextCompat.getDrawable(ctx, R.mipmap.ic_launcher)
+        (d?.constantState?.newDrawable(ctx.resources)?.mutate() ?: d) as? android.graphics.drawable.AdaptiveIconDrawable
+    }
+    if (drawable != null) {
+        androidx.compose.foundation.Canvas(modifier.size(size)) {
+            drawIntoCanvas { c ->
+                drawable.setBounds(0, 0, this.size.width.toInt(), this.size.height.toInt())
+                drawable.draw(c.nativeCanvas)
+            }
+        }
+    } else {
+        Spacer(modifier.size(size).clip(RoundedCornerShape(8.dp)).background(C.Raised))
     }
 }
