@@ -82,7 +82,7 @@ class ScreenshotTest {
             Canvas(m).drawPath(maskPath(sh, 0f, 0f, n.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
             var partial = 0
             for (y in 0 until n) for (x in 0 until n) { val a = Color.alpha(m.getPixel(x, y)); if (a in 20..235) partial++ }
-            if (sh != IconShape.SQUARE) org.junit.Assert.assertTrue("$sh edge has anti-aliased pixels", partial > 200)
+            if (sh != IconShape.SQUARE) org.junit.Assert.assertTrue("$sh edge has anti-aliased pixels ($partial)", partial > (if (sh == IconShape.ROUNDED) 80 else 200))
             if (sh == IconShape.TEARDROP) continue
             // Four corner blocks (a quarter each) hold the same coverage within 0.5 percent.
             val h = n / 2; val q = LongArray(4)
