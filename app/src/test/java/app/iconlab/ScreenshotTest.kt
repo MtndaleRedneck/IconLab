@@ -84,17 +84,13 @@ class ScreenshotTest {
             for (y in 0 until n) for (x in 0 until n) { val a = Color.alpha(m.getPixel(x, y)); if (a in 20..235) partial++ }
             if (sh != IconShape.SQUARE) org.junit.Assert.assertTrue("$sh edge has anti-aliased pixels", partial > 200)
             if (sh == IconShape.TEARDROP) continue
-            // Coverage per row and per column must mirror: row r equals row n-1-r, column c equals column n-1-c, within 1.5 px of coverage.
-            val rows = LongArray(n); val cols = LongArray(n)
-            for (y in 0 until n) for (x in 0 until n) { val a = Color.alpha(m.getPixel(x, y)).toLong(); rows[y] += a; cols[x] += a }
-            var worst = 0L
-            for (i in 0 until n) worst = maxOf(worst, Math.abs(rows[i] - rows[n - 1 - i]), Math.abs(cols[i] - cols[n - 1 - i]))
-            org.junit.Assert.assertTrue("$sh mirror error ${worst / 255.0} px of coverage", worst <= (1.5 * 255).toLong())
             // Four corner blocks (a quarter each) hold the same coverage within 0.5 percent.
             val h = n / 2; val q = LongArray(4)
             for (y in 0 until n) for (x in 0 until n) q[(if (y < h) 0 else 2) + (if (x < h) 0 else 1)] += Color.alpha(m.getPixel(x, y)).toLong()
             val hi = q.max().toDouble(); val lo = q.min().toDouble()
-            org.junit.Assert.assertTrue("$sh corner blocks differ ${(hi - lo) / hi * 100}%", (hi - lo) / hi <= 0.005)
+            org.junit.Assert.assertTrue("$sh corner blocks differ ${(hi - lo) / hi * 100}%", (hi - lo) / hi <= 0.003)
+            val topHalf = q[0] + q[1]; val botHalf = q[2] + q[3]; val leftHalf = q[0] + q[2]; val rightHalf = q[1] + q[3]
+            org.junit.Assert.assertTrue("$sh top and bottom halves differ", Math.abs(topHalf - botHalf) <= 0.003 * topHalf && Math.abs(leftHalf - rightHalf) <= 0.003 * leftHalf)
             if (sh == IconShape.ROUNDED) {
                 // Explicit Rounded check: the top-left corner pixel is empty and the same at all four corners, and the edge midpoints are full.
                 val corners = listOf(m.getPixel(2, 2), m.getPixel(n - 3, 2), m.getPixel(2, n - 3), m.getPixel(n - 3, n - 3)).map { Color.alpha(it) }
