@@ -221,6 +221,8 @@ class MainActivity : ComponentActivity(), Actions {
     private fun shaped(px: Int, src: Bitmap = ui.image!!): Bitmap {
         val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         drawFit(Canvas(out), src, px.toFloat(), 0f, 0f)
+        // Squircle is the phone's own shape: Android cuts it itself.
+        if (ui.shape == IconShape.SQUIRCLE) systemCut(out)?.let { return it }
         return applyMask(out, maskPath(ui.shape, 0f, 0f, px.toFloat()))
     }
 
