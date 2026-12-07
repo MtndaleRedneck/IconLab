@@ -83,6 +83,7 @@ fun shapedBitmap(src: Bitmap, shape: IconShape, zoom: Float, px: Int): Bitmap {
     val o = (px - d) / 2f
     val scaled = if (src.width > d * 2) IconWidget.downscale(src, Math.ceil(d.toDouble()).toInt()) else src
     c.drawBitmap(scaled, null, android.graphics.RectF(o, o, o + d, o + d), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG))
+    if (shape == IconShape.SQUIRCLE) systemCut(out)?.let { return it }
     val mask = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
     android.graphics.Canvas(mask).drawPath(maskPath(shape, 0f, 0f, px.toFloat()), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
     c.drawBitmap(mask, 0f, 0f, android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) })
