@@ -424,18 +424,25 @@ fun IconLabScreen(s: UiState, a: Actions, initialScroll: Int = 0) {
 @Composable
 fun AppIcon(size: Dp = 34.dp, modifier: Modifier = Modifier) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val drawable = androidx.compose.runtime.remember(ctx.resources.configuration) {
-        val d = androidx.core.content.ContextCompat.getDrawable(ctx, R.mipmap.ic_launcher)
-        (d?.constantState?.newDrawable(ctx.resources)?.mutate() ?: d) as? android.graphics.drawable.AdaptiveIconDrawable
+    val inspect = androidx.compose.ui.platform.LocalInspectionMode.current
+    val drawable = androidx.compose.runtime.remember(ctx.resources.configuration, inspect) {
+        if (inspect) null else runCatching {
+            val d = androidx.core.content.ContextCompat.getDrawable(ctx, R.mipmap.ic_launcher)
+            (d?.constantState?.newDrawable(ctx.resources)?.mutate() ?: d) as? android.graphics.drawable.AdaptiveIconDrawable
+        }.getOrNull()
     }
-    if (drawable != null) {
+    // Previews and screenshot tests cannot draw a launcher AdaptiveIconDrawable, so they show the same two layers through the squircle.
+    if (drawable == null) {
+        Box(modifier.size(size).clip(RoundedCornerShape(size * 0.27f))) {
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_background), null, Modifier.fillMaxSize())
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize())
+        }
+    } else {
         androidx.compose.foundation.Canvas(modifier.size(size)) {
             drawIntoCanvas { c ->
                 drawable.setBounds(0, 0, this.size.width.toInt(), this.size.height.toInt())
                 drawable.draw(c.nativeCanvas)
             }
         }
-    } else {
-        Spacer(modifier.size(size).clip(RoundedCornerShape(8.dp)).background(C.Raised))
     }
 }
