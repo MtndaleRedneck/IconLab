@@ -76,8 +76,8 @@ fun SettingsScreen(s: UiState, a: Actions) {
     val tap = rememberTap()
     val view = androidx.compose.ui.platform.LocalView.current
     // Same as BingeMote: "You're up to date." shows for 5 seconds, then the row goes back to just the version.
-    androidx.compose.runtime.LaunchedEffect(s.updateResult) {
-        if (s.updateResult == "You're up to date.") { kotlinx.coroutines.delay(5000); a.clearUpdateResult() }
+    androidx.compose.runtime.LaunchedEffect(s.updateResult, s.checking) {
+        if (s.updateResult == "You're up to date." && !s.checking) { kotlinx.coroutines.delay(5000); a.clearUpdateResult() }
     }
     Column(
         Modifier.fillMaxSize().background(C.Bg).windowInsetsPadding(WindowInsets.systemBars)
