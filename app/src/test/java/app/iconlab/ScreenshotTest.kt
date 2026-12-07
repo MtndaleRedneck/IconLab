@@ -38,7 +38,7 @@ class ScreenshotTest {
         override fun setAccent(c: androidx.compose.ui.graphics.Color) {}; override fun checkForUpdates() {}; override fun clearUpdateResult() {}; override fun setVibrate(on: Boolean) {}; override fun openPrivateForm() {}
     }
 
-    private fun shot(s: UiState, scroll: Int = 0) = paparazzi.snapshot { IconLabTheme { IconLabScreen(s, noop, scroll) } }
+    private fun shot(s: UiState, scroll: Int = 0) = paparazzi.snapshot { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides true) { IconLabTheme { IconLabScreen(s, noop, scroll) } } }
 
     @Test fun empty() = shot(UiState())
     @Test fun loaded() = shot(UiState(image = art(), name = "Podcasts"))
