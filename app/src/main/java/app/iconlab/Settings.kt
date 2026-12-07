@@ -75,6 +75,10 @@ private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 fun SettingsScreen(s: UiState, a: Actions) {
     val tap = rememberTap()
     val view = androidx.compose.ui.platform.LocalView.current
+    // Same as BingeMote: "You're up to date." shows for 5 seconds, then the row goes back to just the version.
+    androidx.compose.runtime.LaunchedEffect(s.updateResult) {
+        if (s.updateResult == "You're up to date.") { kotlinx.coroutines.delay(5000); a.clearUpdateResult() }
+    }
     Column(
         Modifier.fillMaxSize().background(C.Bg).windowInsetsPadding(WindowInsets.systemBars)
             .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 16.dp),
@@ -148,15 +152,16 @@ fun FeedbackScreen(s: UiState, a: Actions) {
         SectionCard("") {
             Text("Tell us what is on your mind: a bug, an idea, or general feedback. Reports may become public issues on GitHub, so leave out personal details.", style = T.Caption.copy(fontSize = 13.sp, lineHeight = 18.sp))
             Spacer(Modifier.height(10.dp))
-            BasicTextField(
-                value = s.feedbackText, onValueChange = a::setFeedbackText,
-                textStyle = T.Body, cursorBrush = SolidColor(C.Accent), minLines = 4,
-                decorationBox = { inner ->
-                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).border(1.dp, C.Outline, RoundedCornerShape(4.dp)).padding(horizontal = 16.dp, vertical = 16.dp)) {
-                        if (s.feedbackText.isEmpty()) Text("Your message", style = T.Body.copy(color = C.Muted, fontSize = 16.sp))
-                        inner()
-                    }
-                }
+            androidx.compose.material3.OutlinedTextField(
+                s.feedbackText, { a.setFeedbackText(it.take(3000)) },
+                label = { Text("Your message") },
+                minLines = 4,
+                modifier = Modifier.fillMaxWidth(),
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = C.Text, unfocusedTextColor = C.Text,
+                    focusedBorderColor = C.Accent, unfocusedBorderColor = C.TrackGray,
+                    cursorColor = C.Accent,
+                ),
             )
         }
 

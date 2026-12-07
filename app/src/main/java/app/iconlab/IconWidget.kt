@@ -122,10 +122,13 @@ class IconWidget : AppWidgetProvider() {
         /** Largest side of the big (Samsung) add-to-home preview bitmap, enforced here for every screen size. */
         const val MAX_BIG_PREVIEW_PX = 1500
 
-        /** Canvas side and icon scale for the big preview: icon is 28% of the canvas, canvas at most MAX_BIG_PREVIEW_PX. */
+        /** Share of the preview's width the icon fills in Samsung's add-to-home dialog (was 28%, still too big). */
+        const val PREVIEW_ICON_FRACTION = 0.17f
+
+        /** Canvas side and icon scale for the big preview: icon is PREVIEW_ICON_FRACTION of the canvas, canvas at most MAX_BIG_PREVIEW_PX. */
         fun bigPreviewGeometry(basePx: Int): Pair<Int, Float> {
-            val canvas = (minOf(MAX_BIG_PREVIEW_PX.toFloat(), basePx * 2f / 0.28f).toInt()) and 1.inv()
-            return canvas to (canvas * 0.28f / basePx)
+            val canvas = (minOf(MAX_BIG_PREVIEW_PX.toFloat(), basePx * 2f / PREVIEW_ICON_FRACTION).toInt()) and 1.inv()
+            return canvas to (canvas * PREVIEW_ICON_FRACTION / basePx)
         }
 
         fun bigPreviewBitmap(c: Context, icon: android.graphics.Bitmap?, label: String, basePx: Int = launcherIconPx(c)): android.graphics.Bitmap? {

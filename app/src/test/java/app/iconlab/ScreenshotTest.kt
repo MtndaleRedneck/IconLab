@@ -35,7 +35,7 @@ class ScreenshotTest {
         override fun confirmPin() {}; override fun dismissStatus() {}
         override fun openSettings() {}; override fun openFeedbackPage() {}; override fun back() {}
         override fun setFeedbackText(t: String) {}; override fun sendFeedback() {}
-        override fun setAccent(c: androidx.compose.ui.graphics.Color) {}; override fun checkForUpdates() {}; override fun setVibrate(on: Boolean) {}; override fun openPrivateForm() {}
+        override fun setAccent(c: androidx.compose.ui.graphics.Color) {}; override fun checkForUpdates() {}; override fun clearUpdateResult() {}; override fun setVibrate(on: Boolean) {}; override fun openPrivateForm() {}
     }
 
     private fun shot(s: UiState, scroll: Int = 0) = paparazzi.snapshot { IconLabTheme { IconLabScreen(s, noop, scroll) } }
@@ -111,7 +111,7 @@ class ScreenshotTest {
             var x0 = big.width; var x1 = -1
             for (y in 0 until big.height step 4) for (x in 0 until big.width) if (Color.alpha(big.getPixel(x, y)) > 200 && Color.green(big.getPixel(x, y)) > 120) { if (x < x0) x0 = x; if (x > x1) x1 = x }
             val frac = (x1 - x0 + 1).toFloat() / big.width
-            org.junit.Assert.assertTrue("width $w: icon is $frac of the preview width", frac in 0.26f..0.30f)
+            org.junit.Assert.assertTrue("width $w: icon is $frac of the preview width", frac in 0.15f..0.19f)
         }
     }
 
