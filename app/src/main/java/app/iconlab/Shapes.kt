@@ -2,6 +2,7 @@ package app.iconlab
 
 import android.graphics.Path
 import android.graphics.RectF
+import androidx.graphics.shapes.toPath
 
 enum class IconShape(val label: String) {
     SQUIRCLE("Squircle"), CIRCLE("Circle"), ROUNDED("Rounded"), SQUARE("Square"), TEARDROP("Teardrop")
@@ -21,7 +22,19 @@ fun maskPath(shape: IconShape, x: Float, y: Float, s: Float): Path {
         IconShape.SQUARE -> Path().apply { addRect(r, Path.Direction.CW) }
         IconShape.ROUNDED -> round(0.22f, 0.22f, 0.22f, 0.22f)
         IconShape.SQUIRCLE -> round(0.3f, 0.3f, 0.3f, 0.3f)
-        IconShape.TEARDROP -> round(0.5f, 0.5f, 0.15f, 0.5f)
+        IconShape.TEARDROP -> {
+            // Official androidx.graphics.shapes RoundedPolygon: a square with the corners rounded to a circle, except the
+            // bottom-right one, which keeps a small radius. Built in a unit square, then scaled to the icon.
+            val teardrop = androidx.graphics.shapes.RoundedPolygon(
+                vertices = floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f),
+                perVertexRounding = listOf(
+                    androidx.graphics.shapes.CornerRounding(0.5f), androidx.graphics.shapes.CornerRounding(0.5f),
+                    androidx.graphics.shapes.CornerRounding(0.15f), androidx.graphics.shapes.CornerRounding(0.5f)
+                ),
+                centerX = 0.5f, centerY = 0.5f
+            )
+            teardrop.toPath().also { it.transform(android.graphics.Matrix().apply { setScale(s, s); postTranslate(x, y) }) }
+        }
     }
 }
 
