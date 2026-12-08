@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 class ScreenshotTest {
     // Reference phone: 1080x2316 screen at 480 dpi (360x772 dp).
@@ -64,7 +65,7 @@ class ScreenshotTest {
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().background(C.Bg).padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
                 val art = gradientArt()
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
-                    IconShape.values().forEach { IconArt(art, it, 1f, 56.dp) }
+                    IconShape.values().forEach { IconArt(art, it, 1f, 48.dp) }
                 }
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                     listOf(IconShape.SQUIRCLE, IconShape.CIRCLE, IconShape.ROUNDED).forEach { IconArt(art, it, 1f, 104.dp) }
@@ -160,7 +161,7 @@ class ScreenshotTest {
         }
         val wdp = 68; val hdp = 88
         fun refTile(): Bitmap {
-            val icon = shapedBitmap(art, IconShape.SQUIRCLE, 1f, 1024)
+            val icon = shapedBitmap(ctx.resources, art, IconShape.PHONE, 1f, 1024)
             val bmp = IconWidget.composeBitmap(ctx, icon, "Apps", 0, 0, extraDp = 0, basePx = base)!!
             val cw = (wdp * d).toInt(); val ch = (hdp * d).toInt()
             val out = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888)
@@ -168,7 +169,7 @@ class ScreenshotTest {
             return out
         }
         fun cell(sh: IconShape, radiusDp: Float): Bitmap {
-            val pinned = shapedBitmap(art, sh, 1f, 1024)
+            val pinned = shapedBitmap(ctx.resources, art, sh, 1f, 1024)
             val big = IconWidget.composeBitmap(ctx, pinned, "Icon", wdp, hdp, basePx = base)!!
             val cw = (wdp * d).toInt(); val ch = (hdp * d).toInt()
             val out = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888)
@@ -184,10 +185,30 @@ class ScreenshotTest {
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A3A3A)).padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
                 for (rad in listOf(18f, 28f)) {
                     androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
-                        // Shown at 52dp so all six tiles fit the render; every tile is composed at the real cell size above.
-                        androidx.compose.foundation.Image(refTile().asImageBitmap(), null, androidx.compose.ui.Modifier.size(52.dp, 67.dp).background(androidx.compose.ui.graphics.Color(0x33FFFFFF)))
+                        // Shown at 44dp so all seven tiles fit the render; every tile is composed at the real cell size above.
+                        androidx.compose.foundation.Image(refTile().asImageBitmap(), null, androidx.compose.ui.Modifier.size(44.dp, 57.dp).background(androidx.compose.ui.graphics.Color(0x33FFFFFF)))
                         IconShape.values().forEach { sh ->
-                            androidx.compose.foundation.Image(cell(sh, rad).asImageBitmap(), null, androidx.compose.ui.Modifier.size(52.dp, 67.dp).background(androidx.compose.ui.graphics.Color(0x33FFFFFF)))
+                            androidx.compose.foundation.Image(cell(sh, rad).asImageBitmap(), null, androidx.compose.ui.Modifier.size(44.dp, 57.dp).background(androidx.compose.ui.graphics.Color(0x33FFFFFF)))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // The picker row as each phone builds it: the phone's own mask first, named after the live shape. When the phone's
+    // mask duplicates a fixed option, that box switches to the embedded AOSP squircle so two identical shapes never show.
+    // Top row: Samsung-style (live mask = squircle). Bottom row: Pixel-style (live mask = circle, Circle box shows the substitute).
+    @Test fun pickerRowsByPhoneShape() = paparazzi.snapshot {
+        IconLabTheme {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().background(C.Bg).padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp)) {
+                for (phone in listOf(IconShape.SQUIRCLE, IconShape.CIRCLE)) {
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+                        pickerEntries(phone).forEach { (sh, label) ->
+                            androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                IconArt(art(), sh, 1f, 48.dp)
+                                androidx.compose.material3.Text(label, style = T.Caption.copy(fontSize = 11.sp, color = C.Muted), maxLines = 1)
+                            }
                         }
                     }
                 }
