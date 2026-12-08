@@ -85,66 +85,59 @@ class HomeScreenPinTest {
         device.pressHome()
         Thread.sleep(1500)
 
-        // Launchers drop auto-added widgets on a page of their choosing (often a new one), while
-        // pressHome() lands on the default page. Swipe through pages until the first pin's label is
-        // visible, so the screenshot below actually contains the widgets.
-        var anchorPage = false
+        // The placed widget is a single ImageView: its label is drawn into the bitmap, so
+        // UiAutomator can only see the host container (content description = the provider
+        // label "Icon Lab"). Swipe through the home pages and measure every pinned widget
+        // where the launcher dropped it, anchoring each measurement to the widget's own bounds.
+        val ourWidths = mutableListOf<Int>()
+        val measured = mutableSetOf<String>()
         for (swipe in 0..5) {
-            if (device.findObject(By.desc(pins[0].third)) != null ||
-                device.findObject(By.text(pins[0].third)) != null) { anchorPage = true; break }
+            val widgets = device.findObjects(By.descContains("Icon Lab"))
+            if (!widgets.isNullOrEmpty()) {
+                val shot = File(outDir, "home-page$swipe.png")
+                device.takeScreenshot(shot)
+                val bmp = BitmapFactory.decodeFile(shot.path)
+                if (bmp != null) {
+                    val px = IntArray(bmp.width * bmp.height)
+                    bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+                    for (w in widgets) {
+                        val r = w.visibleBounds
+                        if (r.width() < 20) continue
+                        val region = intArrayOf(r.left, r.top, r.right, r.bottom)
+                        for ((shape, color, label) in pins) {
+                            if (label in measured) continue
+                            val bb = colorBBox(px, bmp.width, bmp.height, color, region) ?: continue
+                            measured += label
+                            ourWidths += bb[2] - bb[0] + 1
+                            report.append("$label: ${bb[2]-bb[0]+1}x${bb[3]-bb[1]+1}px, center x=${(bb[0]+bb[2])/2}\n")
+                            crop(bmp, bb, File(outDir, "pin-${shape.name}.png"))
+                        }
+                    }
+                }
+            }
+            if (measured.size == pins.size) break
             device.swipe(
                 device.displayWidth * 4 / 5, device.displayHeight / 2,
                 device.displayWidth / 5, device.displayHeight / 2, 20,
             )
             Thread.sleep(1200)
         }
-        assertTrue("pinned widgets not found on any home screen page", anchorPage)
-        Thread.sleep(1000)
+        assertTrue("pinned widgets not found on any home screen page", measured.isNotEmpty())
 
-        val shot = File(outDir, "home-real-device.png")
-        device.takeScreenshot(shot)
-        val bmp = BitmapFactory.decodeFile(shot.path)
-        if (bmp == null) {
-            File(outDir, "measurements.txt").writeText("screenshot decode failed\n")
+        // Stock icons: back on the default page, the launcher labels them, so find a label,
+        // take the square region above the label (the icon), and measure the pixels that
+        // differ from the wallpaper.
+        device.pressHome()
+        Thread.sleep(1500)
+        val stockShot = File(outDir, "home-stock.png")
+        device.takeScreenshot(stockShot)
+        val sbmp = BitmapFactory.decodeFile(stockShot.path)
+        if (sbmp == null) {
+            File(outDir, "measurements.txt").writeText("stock screenshot decode failed\n")
             fail("could not decode the home-screen screenshot")
         }
-        bmp!!
-
-        val px = IntArray(bmp.width * bmp.height)
-        bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
-
-        // Measure each pin the same way stock icons are measured: anchor on the widget's label via
-        // UiAutomator, scan the square region above the label for our art color. A screen-wide color
-        // scan is unusable here: stock wallpapers (Pixel violet, Samsung magenta) collide with the
-        // art colors and inflate the bounding box.
-        val ourWidths = mutableListOf<Int>()
-        for ((shape, color, label) in pins) {
-            val obj = device.findObject(By.desc(label)) ?: device.findObject(By.text(label))
-            if (obj == null) {
-                report.append("$label: label not found on screen\n")
-                continue
-            }
-            val r = obj.visibleBounds
-            val side = r.width()
-            if (side < 20) {
-                report.append("$label: label bounds too small (${r})\n")
-                continue
-            }
-            val region = intArrayOf(r.left, maxOf(0, r.top - side), r.right, r.top)
-            val bb = colorBBox(px, bmp.width, bmp.height, color, region)
-            if (bb == null) {
-                report.append("$label: art color not found above its label\n")
-                continue
-            }
-            val w = bb[2] - bb[0] + 1
-            val h = bb[3] - bb[1] + 1
-            ourWidths += w
-            report.append("$label: ${w}x${h}px, center x=${(bb[0] + bb[2]) / 2}\n")
-            crop(bmp, bb, File(outDir, "pin-${shape.name}.png"))
-        }
-
-        // Stock icons: the launcher labels them, so find a label, take the square region above the
-        // label (the icon), and measure the pixels that differ from the wallpaper.
+        val spx = IntArray(sbmp!!.width * sbmp.height)
+        sbmp.getPixels(spx, 0, sbmp.width, 0, 0, sbmp.width, sbmp.height)
         val stockWidths = mutableListOf<Int>()
         var stockIndex = 0
         for (lbl in stockLabels) {
@@ -154,19 +147,19 @@ class HomeScreenPinTest {
             val side = r.width()
             if (side < 20) continue
             val region = intArrayOf(r.left, r.top, r.right, minOf(r.top + side, r.bottom))
-            val bb = iconBBox(bmp, region) ?: continue
+            val bb = iconBBox(sbmp, region) ?: continue
             val w = bb[2] - bb[0] + 1
             if (w < side / 2 || w > side) continue
             stockWidths += w
             stockIndex += 1
             report.append("stock[$lbl]: ${w}px wide, center x=${(bb[0] + bb[2]) / 2}\n")
-            crop(bmp, bb, File(outDir, "stock-$stockIndex-$lbl.png"))
+            crop(sbmp, bb, File(outDir, "stock-$stockIndex-$lbl.png"))
         }
 
         File(outDir, "measurements.txt").writeText(report.toString())
         println("TestLabPin: report follows\n$report")
 
-        assertTrue("no pinned shapes found on the home screen", ourWidths.isNotEmpty())
+        assertTrue("no pinned shapes measured on the home screen", ourWidths.isNotEmpty())
         assertTrue("no stock launcher icons measured for comparison", stockWidths.isNotEmpty())
         val stockMedian = stockWidths.sorted()[stockWidths.size / 2]
         for ((i, triple) in pins.withIndex()) {
