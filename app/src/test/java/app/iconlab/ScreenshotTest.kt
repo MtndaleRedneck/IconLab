@@ -279,7 +279,7 @@ class ScreenshotTest {
         for ((x, y) in listOf(0 to 0, 299 to 0, 0 to 299, 299 to 299)) org.junit.Assert.assertTrue("cut corner $x,$y", Color.alpha(cut.getPixel(x, y)) > 250)
     }
 
-    @Test fun pinnedIconIsClearOfTheLauncherCornerClip() {
+    @Test fun pinnedIconDrawsAtStockLauncherSize() {
         val ctx = paparazzi.context
         val icon = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888).also { Canvas(it).drawColor(0xFF2AA198.toInt()) }
         val wdp = 68; val hdp = 88
@@ -291,16 +291,12 @@ class ScreenshotTest {
             if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y
         }
         val cw = bmp.width.toFloat(); val ch = bmp.height.toFloat()
+        // Stock size: the icon draws at the measured stock launcher size and is NEVER shrunk for the
+        // launcher's corner clip - shrinking made pins visibly smaller than stock icons, which was rejected.
+        val want = minOf(IconWidget.launcherIconPx(ctx), bmp.width)
+        org.junit.Assert.assertTrue("icon width ${x1 - x0 + 1} != stock $want", Math.abs((x1 - x0 + 1) - want) <= 2)
         // Stock position: horizontally centered, and the icon+label block vertically centered in the cell.
         org.junit.Assert.assertTrue("icon not horizontally centered: $x0..$x1 in $cw", Math.abs((x0 + x1 + 1) / 2f - cw / 2f) <= 2f)
         org.junit.Assert.assertTrue("icon overflows the cell: y $y0..$y1 in $ch", y0 >= -1 && y1 <= ch)
-        // The launcher cuts whatever sits outside the cell's corner arcs: every icon corner must be inside its arc.
-        val r = IconWidget.widgetCornerRadiusPx(ctx)
-        for (y in floatArrayOf(y0.toFloat(), y1.toFloat())) for (x in floatArrayOf(x0.toFloat(), x1.toFloat())) {
-            if (y < r && x < r) org.junit.Assert.assertTrue("top-left corner ($x,$y) inside the ${r}px arc", (x - r) * (x - r) + (y - r) * (y - r) <= r * r + 4 * r)
-            if (y < r && x > cw - r) org.junit.Assert.assertTrue("top-right corner ($x,$y) inside the ${r}px arc", (x - (cw - r)) * (x - (cw - r)) + (y - r) * (y - r) <= r * r + 4 * r)
-            if (y > ch - r && x < r) org.junit.Assert.assertTrue("bottom-left corner ($x,$y) inside the ${r}px arc", (x - r) * (x - r) + (y - (ch - r)) * (y - (ch - r)) <= r * r + 4 * r)
-            if (y > ch - r && x > cw - r) org.junit.Assert.assertTrue("bottom-right corner ($x,$y) inside the ${r}px arc", (x - (cw - r)) * (x - (cw - r)) + (y - (ch - r)) * (y - (ch - r)) <= r * r + 4 * r)
-        }
     }
 }

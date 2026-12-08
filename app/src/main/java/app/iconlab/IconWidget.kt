@@ -104,18 +104,6 @@ class IconWidget : AppWidgetProvider() {
         }
 
         /**
-         * The launcher's 1x1 widget corner clip, in px. The system publishes it on API 31+ (Samsung overlays it);
-         * 18dp measured on One UI is the floor - One UI 8 cuts small widgets deeper than 18dp, so a lower published
-         * value is never trusted. 1dp of margin covers the antialiased fringe of the cut.
-         */
-        fun widgetCornerRadiusPx(c: Context): Float {
-            val d = c.resources.displayMetrics.density
-            val sys = if (android.os.Build.VERSION.SDK_INT >= 31)
-                runCatching { c.resources.getDimension(android.R.dimen.system_app_widget_background_radius) }.getOrNull() else null
-            return maxOf(sys ?: 0f, 18f * d) + d
-        }
-
-        /**
          * Composes the whole widget cell as one bitmap so the icon lands where the launcher puts its own icons:
          * launcher icon size (48dp class), horizontally centered, name drawn under it.
          */
@@ -141,11 +129,12 @@ class IconWidget : AppWidgetProvider() {
 
         /**
          * Whole-cell bitmap. The icon draws at the measured stock launcher size with the icon+label block centered,
-         * so a pin matches every other icon on the home screen in size and position. One UI rounds the corners of
-         * every 1x1 widget cell: the launcher itself cuts whatever sits outside the corner arcs. cornersClear() is
-         * the guard - it checks the actual corner points against the arcs, so at stock size nothing is shaved on a
-         * normal cell, and on a tighter cell only the minimum pixels go. (The old fixed drop below the top arc made
-         * every icon smaller and lower than stock, which is exactly what he measured and rejected.)
+         * so a pin matches every other icon on the home screen in size and position. Launchers clip the widget cell
+         * to a rounded rect; that clip is NOT a reason to shrink the icon. Circle/squircle/rounded shapes curve
+         * inside the clip at stock size, so nothing visible is lost, and a square pin takes the same corner cut
+         * every widget takes on that launcher. (The old cornersClear() guard shrank the icon until its bounding
+         * square cleared the arcs: 83px vs 162px stock on a Pixel 9, about half size, exactly the "tiny pins"
+         * complaint. A fixed drop below the top arc before that had the same effect. Both rejected.)
          */
         fun composeBitmap(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int, basePx: Int = launcherIconPx(c)): android.graphics.Bitmap? {
             if (icon == null) return null
@@ -155,26 +144,15 @@ class IconWidget : AppWidgetProvider() {
             // The canvas is exactly the cell the launcher gave the widget (no inflation, so nothing overflows into the corner clip).
             val cw = ((wdp * d).toInt() and 1.inv()).coerceAtLeast(2)
             val ch = ((hdp * d).toInt() and 1.inv()).coerceAtLeast(2)
-            val r = widgetCornerRadiusPx(c)
             val gap = 1 * d
             val labelH = if (label.isBlank()) 0f else 14 * d
             var vis = minOf(basePx, (wdp * d).toInt()).coerceAtLeast(8)
             var block = vis + gap + labelH
             var top = Math.round((ch - block) / 2f).toFloat()
             var left = Math.round((cw - vis) / 2f).toFloat()
-            fun cornersClear(): Boolean {
-                if (r <= 0f) return true
-                for (y in floatArrayOf(top, top + vis)) for (x in floatArrayOf(left, left + vis)) {
-                    if (y < r && x < r && (x - r) * (x - r) + (y - r) * (y - r) > r * r) return false
-                    if (y < r && x > cw - r && (x - (cw - r)) * (x - (cw - r)) + (y - r) * (y - r) > r * r) return false
-                    if (y > ch - r && x < r && (x - r) * (x - r) + (y - (ch - r)) * (y - (ch - r)) > r * r) return false
-                    if (y > ch - r && x > cw - r && (x - (cw - r)) * (x - (cw - r)) + (y - (ch - r)) * (y - (ch - r)) > r * r) return false
-                }
-                return true
-            }
-            // Shrink only as much as the cell truly demands: the block fits and every icon corner clears the arcs.
+            // Shrink only when the icon+label block cannot fit the cell, never for the corner clip.
             var guard = 0
-            while ((top < 0f || top + block > ch || !cornersClear()) && vis > 24 && guard++ < 200) {
+            while ((top < 0f || top + block > ch) && vis > 24 && guard++ < 200) {
                 vis -= 2
                 block = vis + gap + labelH
                 top = Math.round((ch - block) / 2f).toFloat()
@@ -198,11 +176,12 @@ class IconWidget : AppWidgetProvider() {
         }
 
         /**
-         * Size a launcher draws its own app icons, as a fraction of the screen width. Measured against stock
-         * One UI icons; the platform's launcherLargeIconSize value draws smaller than the launcher's real icons,
-         * so this factor is used instead.
+         * Size a launcher draws its own app icons, as a fraction of the screen width. Measured from home-screen
+         * screenshots on the physical release-gate devices: Pixel 9 stock icons ~162px on a 1080px-wide screen
+         * (15.0%), Galaxy S22 Ultra ~219px on 1440px (15.2%). The platform's launcherLargeIconSize value draws
+         * smaller than the launcher's real icons, so this measured factor is used instead.
          */
-        fun launcherIconPx(c: Context): Int = (c.resources.displayMetrics.widthPixels * 127.4f / 746f).toInt()
+        fun launcherIconPx(c: Context): Int = (c.resources.displayMetrics.widthPixels * 0.151f).toInt()
     }
 
     override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: android.os.Bundle) {
