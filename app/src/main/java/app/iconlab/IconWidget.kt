@@ -100,33 +100,29 @@ class IconWidget : AppWidgetProvider() {
                 out.density = android.graphics.Bitmap.DENSITY_NONE
                 val cv = android.graphics.Canvas(out)
                 // The icon never exceeds the cell the launcher gave the widget: it shrinks to fit instead of being cut at the sides.
-                // The launcher rounds the corners of the widget cell. Keep the icon far enough inside the cell that even the roundest
-                // possible clip (a full pill) cannot touch it, so the shape shown is the shape picked.
-                val inset = if (extraDp > 0 && fixedCanvasPx == 0) CLIP_SAFE_INSET * wdp * d else 0f
-                val vis = (basePx * scale).toInt().let { v -> if (inset > 0f) minOf(v, (wdp * d - 2 * inset).toInt()) else v }.coerceAtLeast(8)
+                val vis = (basePx * scale).toInt().let { v -> if (minWdp > 0 && fixedCanvasPx == 0) minOf(v, (minWdp * d).toInt() - 2) else v }.coerceAtLeast(8)
                 val ds = d * scale
-                val labelH = (18 * ds)
-                val block = vis + 4 * ds + labelH
-                val cellTop = if (inset > 0f) (ch - hdp * d) / 2f else 0f
-                val top = Math.round(maxOf(((ch - block) / 2f).coerceAtLeast(0f), cellTop + inset)).toFloat()
+                val labelH = (14 * ds)
+                val block = vis + 2 * ds + labelH
+                val isCell = minWdp > 0 && extraDp > 0 && fixedCanvasPx == 0
+                val cellTop = if (isCell) ((ch - hdp * d) / 2f).coerceAtLeast(0f) else 0f
+                val slack = if (isCell) (hdp * d - block).coerceAtLeast(0f) else 0f
+                val top = Math.round(maxOf(((ch - block) / 2f).coerceAtLeast(0f), cellTop + slack)).toFloat()
                 val left = Math.round((cw - vis) / 2f).toFloat()
                 val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
                 cv.drawBitmap(downscale(icon, vis), null, android.graphics.RectF(left, top, left + vis, top + vis), p)
                 if (label.isNotBlank()) {
                     val tp = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                        color = android.graphics.Color.WHITE; textSize = 13.2f * ds
+                        color = android.graphics.Color.WHITE; textSize = 12f * ds
                         setShadowLayer(3 * ds, 0f, 0f, 0x99000000.toInt())
                     }
                     val t = android.text.TextUtils.ellipsize(label, tp, cw - 4 * ds, android.text.TextUtils.TruncateAt.END).toString()
-                    cv.drawText(t, (cw - tp.measureText(t)) / 2f, top + vis + 4 * ds + 13.2f * ds, tp)
+                    cv.drawText(t, (cw - tp.measureText(t)) / 2f, top + vis + 2 * ds + 12f * ds, tp)
                 }
                 result = out
             }
             return result
         }
-
-        /** Share of the cell width kept clear on each side of the pinned icon: 0.15 clears a full-pill launcher clip (1 - 1/sqrt(2)) / 2. */
-        const val CLIP_SAFE_INSET = 0.15f
 
         /** Largest side of the big (Samsung) add-to-home preview bitmap, enforced here for every screen size. */
         const val MAX_BIG_PREVIEW_PX = 1500
