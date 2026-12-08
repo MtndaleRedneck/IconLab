@@ -183,10 +183,11 @@ class ScreenshotTest {
         IconLabTheme {
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A3A3A)).padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
                 for (rad in listOf(18f, 28f)) {
-                    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                        androidx.compose.foundation.Image(refTile().asImageBitmap(), null, androidx.compose.ui.Modifier.size(wdp.dp, hdp.dp).background(androidx.compose.ui.graphics.Color(0x33FFFFFF)))
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+                        // Shown at 52dp so all six tiles fit the render; every tile is composed at the real cell size above.
+                        androidx.compose.foundation.Image(refTile().asImageBitmap(), null, androidx.compose.ui.Modifier.size(52.dp, 67.dp).background(androidx.compose.ui.graphics.Color(0x33FFFFFF)))
                         IconShape.values().forEach { sh ->
-                            androidx.compose.foundation.Image(cell(sh, rad).asImageBitmap(), null, androidx.compose.ui.Modifier.size(wdp.dp, hdp.dp).background(androidx.compose.ui.graphics.Color(0x33FFFFFF)))
+                            androidx.compose.foundation.Image(cell(sh, rad).asImageBitmap(), null, androidx.compose.ui.Modifier.size(52.dp, 67.dp).background(androidx.compose.ui.graphics.Color(0x33FFFFFF)))
                         }
                     }
                 }
