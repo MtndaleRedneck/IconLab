@@ -286,13 +286,21 @@ class ScreenshotTest {
         val bmp = IconWidget.composeBitmap(ctx, icon, "", wdp, hdp)!!
         // The canvas is exactly the cell: no inflation.
         org.junit.Assert.assertTrue("canvas ${bmp.width}x${bmp.height} must be the cell", Math.abs(bmp.height - hdp * ctx.resources.displayMetrics.density) <= 2 && Math.abs(bmp.width - wdp * ctx.resources.displayMetrics.density) <= 2)
-        var y0 = bmp.height; var y1 = -1
-        for (y in 0 until bmp.height) for (x in 0 until bmp.width step 3) if (Color.alpha(bmp.getPixel(x, y)) > 200) { if (y < y0) y0 = y; if (y > y1) y1 = y }
-        val above = y0.toFloat(); val below = (bmp.height - (y1 + 1)).toFloat()
-        // The launcher cuts anything inside the cell's corner arcs: the icon starts below the top arc...
+        var x0 = bmp.width; var x1 = -1; var y0 = bmp.height; var y1 = -1
+        for (y in 0 until bmp.height) for (x in 0 until bmp.width) if (Color.alpha(bmp.getPixel(x, y)) > 200) {
+            if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y
+        }
+        val cw = bmp.width.toFloat(); val ch = bmp.height.toFloat()
+        // Stock position: horizontally centered, and the icon+label block vertically centered in the cell.
+        org.junit.Assert.assertTrue("icon not horizontally centered: $x0..$x1 in $cw", Math.abs((x0 + x1 + 1) / 2f - cw / 2f) <= 2f)
+        org.junit.Assert.assertTrue("icon overflows the cell: y $y0..$y1 in $ch", y0 >= -1 && y1 <= ch)
+        // The launcher cuts whatever sits outside the cell's corner arcs: every icon corner must be inside its arc.
         val r = IconWidget.widgetCornerRadiusPx(ctx)
-        org.junit.Assert.assertTrue("icon top ${above}px is inside the ${r}px corner clip", above >= r - 1)
-        // ...and the icon fits inside the cell (nothing overflows the bottom).
-        org.junit.Assert.assertTrue("icon bottom overflows the cell: $below px below", below >= -1)
+        for (y in floatArrayOf(y0.toFloat(), y1.toFloat())) for (x in floatArrayOf(x0.toFloat(), x1.toFloat())) {
+            if (y < r && x < r) org.junit.Assert.assertTrue("top-left corner ($x,$y) inside the ${r}px arc", (x - r) * (x - r) + (y - r) * (y - r) <= r * r + 4 * r)
+            if (y < r && x > cw - r) org.junit.Assert.assertTrue("top-right corner ($x,$y) inside the ${r}px arc", (x - (cw - r)) * (x - (cw - r)) + (y - r) * (y - r) <= r * r + 4 * r)
+            if (y > ch - r && x < r) org.junit.Assert.assertTrue("bottom-left corner ($x,$y) inside the ${r}px arc", (x - r) * (x - r) + (y - (ch - r)) * (y - (ch - r)) <= r * r + 4 * r)
+            if (y > ch - r && x > cw - r) org.junit.Assert.assertTrue("bottom-right corner ($x,$y) inside the ${r}px arc", (x - (cw - r)) * (x - (cw - r)) + (y - (ch - r)) * (y - (ch - r)) <= r * r + 4 * r)
+        }
     }
 }

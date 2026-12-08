@@ -148,7 +148,7 @@ class MainActivity : ComponentActivity(), Actions {
         super.onActivityResult(r, c, d)
         if (r == 7 && c == Activity.RESULT_OK && d?.data != null) load(d.data!!)
     }
-    override fun setShape(s: IconShape) { ui = ui.copy(shape = s, shapePicked = true) }
+    override fun setShape(s: IconShape) { ui = ui.copy(shape = s, shapePicked = true, blurTick = ui.blurTick + 1) } // picking a tile also finishes the name field
     override fun setName(n: String) { ui = ui.copy(name = capWords(n)) }
     /** First letter of the name and of every word after a space is a capital. Length never changes, so the cursor stays put. */
     private fun capWords(n: String): String {
