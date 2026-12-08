@@ -1,6 +1,8 @@
 package app.iconlab
 
 import android.graphics.Path
+import androidx.graphics.shapes.RoundedPolygon
+import androidx.graphics.shapes.circle
 import androidx.graphics.shapes.toPath
 
 enum class IconShape(val label: String) {
@@ -22,7 +24,7 @@ private const val AOSP_SQUARE = "M50,0L100,0 100,100 0,100 0,0z"
 
 fun maskPath(shape: IconShape, x: Float, y: Float, s: Float): Path {
     if (shape == IconShape.CIRCLE) {
-        val circle = androidx.graphics.shapes.RoundedPolygon.circle(radius = 0.5f, centerX = 0.5f, centerY = 0.5f)
+        val circle = RoundedPolygon.circle(radius = 0.5f, centerX = 0.5f, centerY = 0.5f)
         return circle.toPath().also { it.transform(android.graphics.Matrix().apply { setScale(s, s); postTranslate(x, y) }) }
     }
     val data = when (shape) {
