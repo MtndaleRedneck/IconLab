@@ -7,6 +7,7 @@ import org.junit.Rule
 import org.junit.Test
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.padding
@@ -192,4 +193,4 @@ class ScreenshotTest {
             }
         }
     }
-
+}
