@@ -206,7 +206,9 @@ class ScreenshotTest {
                     androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
                         pickerEntries(phone).forEach { (sh, label) ->
                             androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                IconArt(art(), sh, 1f, 48.dp)
+                                // Previews have no system mask, so the phone tile is drawn with the shape the
+                                // phone's mask was detected as - what the phone itself would draw there.
+                                IconArt(art(), if (sh == IconShape.PHONE) phone else sh, 1f, 48.dp)
                                 androidx.compose.material3.Text(label, style = T.Caption.copy(fontSize = 11.sp, color = C.Muted), maxLines = 1)
                             }
                         }
