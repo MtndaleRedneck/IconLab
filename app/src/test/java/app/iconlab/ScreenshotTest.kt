@@ -145,4 +145,40 @@ class ScreenshotTest {
             }
         }
     }
+
+    // Every shape as pinned: the real widget cell bitmap, cropped to a launcher cell, with a rounded launcher clip applied on top.
+    // Row 1: 28 dp corner clip. Row 2: the roundest possible clip (full pill). Corners must stay the picked shape.
+    @Test fun pinnedShapesWithLauncherClip() = paparazzi.snapshot {
+        val ctx = paparazzi.context
+        val d = ctx.resources.displayMetrics.density
+        val art = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888).also {
+            val c = Canvas(it); c.drawColor(0xFF2AA198.toInt())
+            c.drawCircle(512f, 512f, 250f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF2C14E.toInt() })
+        }
+        val wdp = 68; val hdp = 88
+        fun cell(sh: IconShape, radiusDp: Float): Bitmap {
+            val pinned = shapedBitmap(art, sh, 1f, 1024)
+            val big = IconWidget.composeBitmap(ctx, pinned, "Icon", wdp, hdp)!!
+            val cw = (wdp * d).toInt(); val ch = (hdp * d).toInt()
+            val out = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888)
+            val c = Canvas(out)
+            c.drawBitmap(big, (cw - big.width) / 2f, (ch - big.height) / 2f, null)
+            val m = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888)
+            val r = minOf(radiusDp * d, cw / 2f)
+            Canvas(m).drawRoundRect(android.graphics.RectF(0f, 0f, cw.toFloat(), ch.toFloat()), r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+            c.drawBitmap(m, 0f, 0f, Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) })
+            return out
+        }
+        IconLabTheme {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A3A3A)).padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                for (rad in listOf(28f, 1000f)) {
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                        IconShape.values().forEach { sh ->
+                            androidx.compose.foundation.Image(cell(sh, rad).asImageBitmap(), null, androidx.compose.ui.Modifier.size(wdp.dp, hdp.dp).background(androidx.compose.ui.graphics.Color(0x33FFFFFF)))
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

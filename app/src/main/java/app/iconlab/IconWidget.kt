@@ -94,15 +94,21 @@ class IconWidget : AppWidgetProvider() {
             val ch = if (fixedCanvasPx > 0) fixedCanvasPx else (((hdp + extraDp) * d).toInt() and 1.inv()).coerceAtLeast(2)
             if (icon != null) {
                 val out = android.graphics.Bitmap.createBitmap(cw, ch, android.graphics.Bitmap.Config.ARGB_8888)
+                // The big preview gets a barely visible backing so a launcher dialog that trims empty margins keeps the whole canvas.
+                if (fixedCanvasPx > 0) out.eraseColor(0x03FFFFFF)
                 // No density: the host must not rescale these pixels.
                 out.density = android.graphics.Bitmap.DENSITY_NONE
                 val cv = android.graphics.Canvas(out)
                 // The icon never exceeds the cell the launcher gave the widget: it shrinks to fit instead of being cut at the sides.
-                val vis = (basePx * scale).toInt().let { v -> if (minWdp > 0 && fixedCanvasPx == 0) minOf(v, (minWdp * d).toInt() - 2) else v }.coerceAtLeast(8)
+                // The launcher rounds the corners of the widget cell. Keep the icon far enough inside the cell that even the roundest
+                // possible clip (a full pill) cannot touch it, so the shape shown is the shape picked.
+                val inset = if (extraDp > 0 && fixedCanvasPx == 0) CLIP_SAFE_INSET * wdp * d else 0f
+                val vis = (basePx * scale).toInt().let { v -> if (inset > 0f) minOf(v, (wdp * d - 2 * inset).toInt()) else v }.coerceAtLeast(8)
                 val ds = d * scale
                 val labelH = (18 * ds)
                 val block = vis + 4 * ds + labelH
-                val top = Math.round(((ch - block) / 2f).coerceAtLeast(0f)).toFloat()
+                val cellTop = if (inset > 0f) (ch - hdp * d) / 2f else 0f
+                val top = Math.round(maxOf(((ch - block) / 2f).coerceAtLeast(0f), cellTop + inset)).toFloat()
                 val left = Math.round((cw - vis) / 2f).toFloat()
                 val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
                 cv.drawBitmap(downscale(icon, vis), null, android.graphics.RectF(left, top, left + vis, top + vis), p)
@@ -118,6 +124,9 @@ class IconWidget : AppWidgetProvider() {
             }
             return result
         }
+
+        /** Share of the cell width kept clear on each side of the pinned icon: 0.15 clears a full-pill launcher clip (1 - 1/sqrt(2)) / 2. */
+        const val CLIP_SAFE_INSET = 0.15f
 
         /** Largest side of the big (Samsung) add-to-home preview bitmap, enforced here for every screen size. */
         const val MAX_BIG_PREVIEW_PX = 1500
