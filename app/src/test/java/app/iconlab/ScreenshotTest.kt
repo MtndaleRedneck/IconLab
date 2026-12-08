@@ -146,19 +146,29 @@ class ScreenshotTest {
         }
     }
 
-    // Every shape as pinned: the real widget cell bitmap, cropped to a launcher cell, with a rounded launcher clip applied on top.
-    // Row 1: 28 dp corner clip. Row 2: the roundest possible clip (full pill). Corners must stay the picked shape.
+    // Every shape as pinned at full launcher-icon size: the real widget cell bitmap with a Samsung-style rounded cell
+    // clip applied on top (rows: 18dp corners, the One UI value measured on device, and 28dp, well past it). The first
+    // tile of each row is a normal launcher icon with its name at the same size, for a size and shape comparison.
     @Test fun pinnedShapesWithLauncherClip() = paparazzi.snapshot {
         val ctx = paparazzi.context
         val d = ctx.resources.displayMetrics.density
+        val base = IconWidget.launcherIconPx(ctx)
         val art = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888).also {
             val c = Canvas(it); c.drawColor(0xFF2AA198.toInt())
             c.drawCircle(512f, 512f, 250f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF2C14E.toInt() })
         }
         val wdp = 68; val hdp = 88
+        fun refTile(): Bitmap {
+            val icon = shapedBitmap(art, IconShape.SQUIRCLE, 1f, 1024)
+            val bmp = IconWidget.composeBitmap(ctx, icon, "Apps", 0, 0, extraDp = 0, basePx = base)!!
+            val cw = (wdp * d).toInt(); val ch = (hdp * d).toInt()
+            val out = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888)
+            Canvas(out).drawBitmap(bmp, (cw - bmp.width) / 2f, (ch - bmp.height) / 2f, null)
+            return out
+        }
         fun cell(sh: IconShape, radiusDp: Float): Bitmap {
             val pinned = shapedBitmap(art, sh, 1f, 1024)
-            val big = IconWidget.composeBitmap(ctx, pinned, "Icon", wdp, hdp)!!
+            val big = IconWidget.composeBitmap(ctx, pinned, "Icon", wdp, hdp, basePx = base)!!
             val cw = (wdp * d).toInt(); val ch = (hdp * d).toInt()
             val out = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888)
             val c = Canvas(out)
@@ -171,8 +181,9 @@ class ScreenshotTest {
         }
         IconLabTheme {
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A3A3A)).padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                for (rad in listOf(28f, 1000f)) {
+                for (rad in listOf(18f, 28f)) {
                     androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.foundation.Image(refTile().asImageBitmap(), null, androidx.compose.ui.Modifier.size(wdp.dp, hdp.dp).background(androidx.compose.ui.graphics.Color(0x33FFFFFF)))
                         IconShape.values().forEach { sh ->
                             androidx.compose.foundation.Image(cell(sh, rad).asImageBitmap(), null, androidx.compose.ui.Modifier.size(wdp.dp, hdp.dp).background(androidx.compose.ui.graphics.Color(0x33FFFFFF)))
                         }
@@ -181,4 +192,4 @@ class ScreenshotTest {
             }
         }
     }
-}
+
