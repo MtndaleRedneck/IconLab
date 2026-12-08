@@ -443,12 +443,14 @@ fun IconLabScreen(s: UiState, a: Actions, initialScroll: Int = 0) {
             TopBar("Icon Lab", leading = { AppIcon(34.dp) }) {
                 HeaderTile("Settings", a::openSettings) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Settings, contentDescription = null, tint = C.Accent) }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // The button stays pinned at the bottom; the cards above it scroll. In landscape the fixed
+            // picture height no longer pushes the name field and button off the screen (rotation check).
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 ImageCard(s, a)
                 NameCard(s, a)
-                Spacer(Modifier.weight(1f))
-                PrimaryButton(if (s.editingId != null) "Update icon" else "Add to home screen", s.image != null || s.editingId != null, Modifier.fillMaxWidth()) { a.submit() }
             }
+            Spacer(Modifier.height(14.dp))
+            PrimaryButton(if (s.editingId != null) "Update icon" else "Add to home screen", s.image != null || s.editingId != null, Modifier.fillMaxWidth()) { a.submit() }
         }
         if (s.status != null) {
             LaunchedEffect(s.status) { kotlinx.coroutines.delay(4500); a.dismissStatus() }
