@@ -107,8 +107,12 @@ adb shell input keyevent KEYCODE_ESCAPE; sleep 1
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1; sleep 4
 # landscape is shorter than the portrait layout: scroll the cards so the name field is in view, as a user would
-adb shell input swipe 320 220 320 110 400; sleep 2
-ui has text=Zed cls=android.widget.EditText || fail "rotation lost the typed name"
+FOUND=""
+for i in 1 2 3; do
+  adb shell input swipe 320 220 320 50 400; sleep 2
+  if ui has text=Zed cls=android.widget.EditText; then FOUND=1; break; fi
+done
+[ -n "$FOUND" ] || fail "rotation lost the typed name"
 wait_for 15 hasbtn text="Add to home screen" || fail "rotation lost the loaded image"
 adb shell settings put system user_rotation 0; sleep 4
 adb shell input keyevent KEYCODE_ESCAPE; sleep 1
