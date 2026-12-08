@@ -348,7 +348,8 @@ fun ImageCard(s: UiState, a: Actions, modifier: Modifier = Modifier) {
 @Composable
 fun ShapeCard(s: UiState, a: Actions) {
     val tap = rememberTap()
-    val phoneShape = remember { detectPhoneShape(androidx.compose.ui.platform.LocalContext.current.resources) }
+    val pickerRes = androidx.compose.ui.platform.LocalContext.current.resources
+    val phoneShape = remember { detectPhoneShape(pickerRes) }
     run {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             pickerEntries(phoneShape).forEach { (sh, label) ->
