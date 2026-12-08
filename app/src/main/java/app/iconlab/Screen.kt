@@ -94,11 +94,14 @@ fun shapedBitmap(res: android.content.res.Resources, src: Bitmap, shape: IconSha
 fun IconArt(bmp: Bitmap?, shape: IconShape, zoom: Float, size: Dp, modifier: Modifier = Modifier, guides: Boolean = false) {
     // Shape cut once per size with an anti-aliased mask, so every edge is smooth. clipPath is not anti-aliased and gave jagged, hand-cut edges.
     val res = androidx.compose.ui.platform.LocalContext.current.resources
+    // The empty-state placeholder has no bitmap for the system mask to cut, so the
+    // Phone tile falls back to the detected phone shape, not the embedded squircle.
+    val placeholderShape = androidx.compose.runtime.remember(res, shape) { if (shape == IconShape.PHONE) detectPhoneShape(res) else shape }
     Spacer(modifier.size(size).drawWithCache {
         val s = this.size.minDimension
         val px = s.roundToInt().coerceAtLeast(1)
         val cut = if (bmp != null) shapedBitmap(res, bmp, shape, zoom, px).asImageBitmap() else null
-        val path = maskPath(shape, 0f, 0f, s).asComposePath()
+        val path = maskPath(if (bmp != null) shape else placeholderShape, 0f, 0f, s).asComposePath()
         onDrawBehind {
             if (cut != null) drawImage(cut) else drawPath(path, C.Outline.copy(alpha = 0.7f))
             if (guides) {
@@ -398,7 +401,7 @@ fun IconLabScreen(s: UiState, a: Actions, initialScroll: Int = 0) {
                 .padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(34.dp)
                 Spacer(Modifier.width(10.dp))
                 Text("Icon Lab", style = T.Heading.copy(fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), modifier = Modifier.weight(1f))
