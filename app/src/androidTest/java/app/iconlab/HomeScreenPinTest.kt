@@ -83,7 +83,23 @@ class HomeScreenPinTest {
         }
 
         device.pressHome()
-        Thread.sleep(3000)
+        Thread.sleep(1500)
+
+        // Launchers drop auto-added widgets on a page of their choosing (often a new one), while
+        // pressHome() lands on the default page. Swipe through pages until the first pin's label is
+        // visible, so the screenshot below actually contains the widgets.
+        var anchorPage = false
+        for (swipe in 0..5) {
+            if (device.findObject(By.desc(pins[0].third)) != null ||
+                device.findObject(By.text(pins[0].third)) != null) { anchorPage = true; break }
+            device.swipe(
+                device.displayWidth * 4 / 5, device.displayHeight / 2,
+                device.displayWidth / 5, device.displayHeight / 2, 20,
+            )
+            Thread.sleep(1200)
+        }
+        assertTrue("pinned widgets not found on any home screen page", anchorPage)
+        Thread.sleep(1000)
 
         val shot = File(outDir, "home-real-device.png")
         device.takeScreenshot(shot)
@@ -97,11 +113,27 @@ class HomeScreenPinTest {
         val px = IntArray(bmp.width * bmp.height)
         bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
 
+        // Measure each pin the same way stock icons are measured: anchor on the widget's label via
+        // UiAutomator, scan the square region above the label for our art color. A screen-wide color
+        // scan is unusable here: stock wallpapers (Pixel violet, Samsung magenta) collide with the
+        // art colors and inflate the bounding box.
         val ourWidths = mutableListOf<Int>()
         for ((shape, color, label) in pins) {
-            val bb = colorBBox(px, bmp.width, bmp.height, color)
+            val obj = device.findObject(By.desc(label)) ?: device.findObject(By.text(label))
+            if (obj == null) {
+                report.append("$label: label not found on screen\n")
+                continue
+            }
+            val r = obj.visibleBounds
+            val side = r.width()
+            if (side < 20) {
+                report.append("$label: label bounds too small (${r})\n")
+                continue
+            }
+            val region = intArrayOf(r.left, maxOf(0, r.top - side), r.right, r.top)
+            val bb = colorBBox(px, bmp.width, bmp.height, color, region)
             if (bb == null) {
-                report.append("$label: NOT FOUND on the home screen\n")
+                report.append("$label: art color not found above its label\n")
                 continue
             }
             val w = bb[2] - bb[0] + 1
@@ -168,11 +200,13 @@ class HomeScreenPinTest {
         Thread.sleep(1500)
     }
 
-    private fun colorBBox(px: IntArray, w: Int, h: Int, color: Int): IntArray? {
+    private fun colorBBox(px: IntArray, w: Int, h: Int, color: Int, region: IntArray? = null): IntArray? {
         val cr = color shr 16 and 0xFF; val cg = color shr 8 and 0xFF; val cb = color and 0xFF
+        val rx0 = (region?.get(0) ?: 0).coerceIn(0, w - 1); val ry0 = (region?.get(1) ?: 0).coerceIn(0, h - 1)
+        val rx1 = (region?.get(2) ?: (w - 1)).coerceIn(0, w - 1); val ry1 = (region?.get(3) ?: (h - 1)).coerceIn(0, h - 1)
         var x0 = w; var x1 = -1; var y0 = h; var y1 = -1; var n = 0
-        for (y in 0 until h) {
-            for (x in 0 until w) {
+        for (y in ry0..ry1) {
+            for (x in rx0..rx1) {
                 val p = px[y * w + x]
                 val pr = p shr 16 and 0xFF; val pg = p shr 8 and 0xFF; val pb = p and 0xFF
                 val d = (pr - cr) * (pr - cr) + (pg - cg) * (pg - cg) + (pb - cb) * (pb - cb)
