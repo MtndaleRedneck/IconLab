@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher-side fallback for the Add to Home picture: the app icon kept small inside a large empty square. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@mipmap/ic_launcher"
+    android:insetLeft="40%" android:insetRight="40%" android:insetTop="40%" android:insetBottom="40%"/>
