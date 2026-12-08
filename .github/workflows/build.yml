@@ -27,6 +27,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@d9c87d481d55275bb5441eef3fe0e46805f9ef70 # v3.5.0
       - name: Build and unit tests
         run: ./gradlew --no-daemon assembleDebug testDebugUnitTest
+      - name: Build the instrumentation test APK
+        run: ./gradlew --no-daemon assembleDebugAndroidTest
+      - name: Upload Test Lab APKs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: testlab-apks
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          retention-days: 1
+          if-no-files-found: ignore
       - name: Upload screen renders
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
