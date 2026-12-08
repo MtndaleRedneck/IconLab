@@ -82,7 +82,7 @@ private const val AOSP_TEARDROP = "M50,0 C77.6,0 100,22.4 100,50 L100,88 C100,94
 private const val AOSP_SQUARE = "M50,0L100,0 100,100 0,100 0,0z"   // IconShapeSquareOverlay, android-11.0.0_r1
 
 fun maskPath(shape: IconShape, x: Float, y: Float, s: Float): Path {
-    // Circle is Android's native circle (Path.addCircle), as Tab's instructions settle; the AOSP overlays have no circle file.
+    // Circle is Android's native circle (Path.addCircle); the AOSP overlays have no circle file.
     if (shape == IconShape.CIRCLE) return Path().also { it.addCircle(s / 2f + x, s / 2f + y, s / 2f, Path.Direction.CW) }
     val data = when (shape) {
         IconShape.ROUNDED -> AOSP_ROUNDED_RECT

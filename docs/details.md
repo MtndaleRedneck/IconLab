@@ -32,3 +32,4 @@ Java 21 and the Android SDK are required. CI also runs an emulator test (`script
 - The pinned icon is a 1x1 widget, not a true shortcut: Android offers no API to put a custom picture on the home screen as a real icon. Launchers that block widget pinning are not supported.
 - The add-to-home dialog is drawn by the launcher, not the app, so its look varies by phone. On launchers that pin silently there is no preview dialog.
 - The widget preview shown in that dialog is only sent on Android 15 (API 35) and up; older versions fall back to the launcher's default preview.
+- Pins saved before 1.1.1 show padding again until re-pinned.
