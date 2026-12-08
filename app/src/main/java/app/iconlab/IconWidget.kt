@@ -67,21 +67,23 @@ class IconWidget : AppWidgetProvider() {
          * version that made it, so pins from old versions sat at different heights with old, jagged edges even
          * after the drawing code was fixed. A pin with a saved source image is re-cut fresh at 1024; one without
          * is trimmed of its legacy padding (trim is a no-op on a current full-bleed cut, which touches all four
-         * edges, so this never shifts a good pin).
+         * edges, so this never shifts a good pin). True when the pin is current afterwards - re-cut,
+         * trimmed, or nothing to do - false when a needed re-cut failed, so the caller retries next launch.
          */
-        fun recut(c: Context, id: Int) {
+        fun recut(c: Context, id: Int): Boolean {
             val f = file(c, id); val sf = src(c, id)
             val shape = shapeBySavedName(prefs(c).getString("ws_$id", "")) ?: IconShape.PHONE
             if (sf.exists()) {
-                val s = BitmapFactory.decodeFile(sf.path) ?: return
-                runCatching {
+                val s = BitmapFactory.decodeFile(sf.path) ?: return false
+                return runCatching {
                     java.io.FileOutputStream(f).use { shapedBitmap(c.resources, s, shape, 1f, 1024).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-                }
+                }.isSuccess
             } else if (f.exists()) {
-                val old = BitmapFactory.decodeFile(f.path) ?: return
+                val old = BitmapFactory.decodeFile(f.path) ?: return false
                 val t = trim(old)
-                if (t !== old) runCatching { java.io.FileOutputStream(f).use { t.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+                if (t !== old) return runCatching { java.io.FileOutputStream(f).use { t.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }.isSuccess
             }
+            return true
         }
 
         /** Side of the icon bitmap handed to the pin preview (192px = 147 KB, far under the Binder limit for RemoteViews). */

@@ -48,8 +48,10 @@ class MainActivity : ComponentActivity(), Actions {
             val ids = am.getAppWidgetIds(ComponentName(this, IconWidget::class.java))
             val recutKey = "recut_" + Updater.currentVersion(this)
             if (!prefs().getBoolean(recutKey, false)) {
-                for (id in ids) IconWidget.recut(this, id)
-                prefs().edit().putBoolean(recutKey, true).apply()
+                var allRecut = true
+                for (id in ids) allRecut = IconWidget.recut(this, id) and allRecut
+                // The flag only sticks when every pin came out current: a failed re-cut retries on the next launch.
+                if (allRecut) prefs().edit().putBoolean(recutKey, true).apply()
             }
             for (id in ids) am.updateAppWidget(id, IconWidget.views(this, id))
         } catch (e: Exception) { }
