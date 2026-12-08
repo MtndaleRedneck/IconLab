@@ -63,12 +63,63 @@ class IconWidget : AppWidgetProvider() {
         }
 
         /**
+         * Re-cuts one pin's saved bitmap with the current pipeline. A pin keeps the cut and padding of the app
+         * version that made it, so pins from old versions sat at different heights with old, jagged edges even
+         * after the drawing code was fixed. A pin with a saved source image is re-cut fresh at 1024; one without
+         * is trimmed of its legacy padding (trim is a no-op on a current full-bleed cut, which touches all four
+         * edges, so this never shifts a good pin).
+         */
+        fun recut(c: Context, id: Int) {
+            val f = file(c, id); val sf = src(c, id)
+            val shape = shapeBySavedName(prefs(c).getString("ws_$id", "")) ?: IconShape.PHONE
+            if (sf.exists()) {
+                val s = BitmapFactory.decodeFile(sf.path) ?: return
+                runCatching {
+                    java.io.FileOutputStream(f).use { shapedBitmap(c.resources, s, shape, 1f, 1024).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                }
+            } else if (f.exists()) {
+                val old = BitmapFactory.decodeFile(f.path) ?: return
+                val t = trim(old)
+                if (t !== old) runCatching { java.io.FileOutputStream(f).use { t.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+            }
+        }
+
+        /** Side of the icon bitmap handed to the pin preview (192px = 147 KB, far under the Binder limit for RemoteViews). */
+        const val PREVIEW_ICON_PX = 192
+
+        /**
+         * The add-to-home preview as a real layout: the launcher inflates an actual ImageView and TextView, so the
+         * picture shows sharp at any dialog size. The old way composed one huge bitmap (up to 640px, 1.6 MB);
+         * that is over the Binder transaction limit, the preview never arrived, and Samsung's dialog fell back to
+         * a giant white box filling the sheet.
+         */
+        fun widgetPreview(c: Context, icon: android.graphics.Bitmap?, label: String): RemoteViews {
+            val v = RemoteViews(c.packageName, R.layout.widget_preview)
+            if (icon != null) v.setImageViewBitmap(R.id.preview_icon, downscale(icon, PREVIEW_ICON_PX))
+            v.setTextViewText(R.id.preview_label, label)
+            v.setViewVisibility(R.id.preview_label, if (label.isBlank()) android.view.View.GONE else android.view.View.VISIBLE)
+            return v
+        }
+
+        /**
+         * The launcher's 1x1 widget corner clip, in px. The system publishes it on API 31+ (Samsung overlays it);
+         * 18dp measured on One UI is the floor - One UI 8 cuts small widgets deeper than 18dp, so a lower published
+         * value is never trusted. 1dp of margin covers the antialiased fringe of the cut.
+         */
+        fun widgetCornerRadiusPx(c: Context): Float {
+            val d = c.resources.displayMetrics.density
+            val sys = if (android.os.Build.VERSION.SDK_INT >= 31)
+                runCatching { c.resources.getDimension(android.R.dimen.system_app_widget_background_radius) }.getOrNull() else null
+            return maxOf(sys ?: 0f, 18f * d) + d
+        }
+
+        /**
          * Composes the whole widget cell as one bitmap so the icon lands where the launcher puts its own icons:
-         * launcher icon size (48dp class), horizontally centered, icon+label block vertically centered, name drawn under it.
+         * launcher icon size (48dp class), horizontally centered, name drawn under it.
          */
         fun views(c: Context, id: Int): RemoteViews {
             val f = file(c, id)
-            // Never trim() an already-cut bitmap: it shifts asymmetric shapes (Teardrop) and re-crops Square.
+            // Never trim() here: the saved bitmap is already a full-bleed cut (recut handles legacy padding once per version).
             val icon = if (f.exists()) BitmapFactory.decodeFile(f.path) else null
             val opts = AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
             val v = compose(c, icon, prefs(c).getString("wl_$id", "").orEmpty(),
@@ -79,69 +130,69 @@ class IconWidget : AppWidgetProvider() {
             return v
         }
 
-        /** Whole-cell bitmap. Icon drawn at the size the launcher draws its own icons. */
-        fun compose(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int, extraDp: Int = 0, layoutRes: Int = R.layout.widget, scale: Float = 1f, fixedCanvasPx: Int = 0): RemoteViews {
-            val v = RemoteViews(c.packageName, layoutRes)
-            composeBitmap(c, icon, label, minWdp, minHdp, extraDp, scale, fixedCanvasPx)?.let { v.setImageViewBitmap(R.id.img, it) }
+        /** Whole-cell bitmap in the widget layout. */
+        fun compose(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int): RemoteViews {
+            val v = RemoteViews(c.packageName, R.layout.widget)
+            composeBitmap(c, icon, label, minWdp, minHdp)?.let { v.setImageViewBitmap(R.id.img, it) }
             return v
         }
 
-        fun composeBitmap(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int, extraDp: Int = 0, scale: Float = 1f, fixedCanvasPx: Int = 0, basePx: Int = launcherIconPx(c)): android.graphics.Bitmap? {
-            var result: android.graphics.Bitmap? = null
+        /**
+         * Whole-cell bitmap. One UI rounds the corners of every 1x1 widget cell: the launcher itself cuts whatever
+         * sits inside the corner arcs (this is why a Square pinned at the top edge came out with rounded top
+         * corners and a square bottom - the label band keeps the icon's bottom corners out of the bottom arcs).
+         * Every icon, all shapes and every pin, starts below the top arc, and the icon shrinks until all four of
+         * its corners are clear of every arc: a Square keeps four square corners and all shapes sit at the same
+         * height, at the cost of drawing a little smaller on launchers with a deep clip.
+         */
+        fun composeBitmap(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int, basePx: Int = launcherIconPx(c)): android.graphics.Bitmap? {
+            if (icon == null) return null
             val d = c.resources.displayMetrics.density
             val wdp = if (minWdp > 0) minWdp else 74
             val hdp = if (minHdp > 0) minHdp else 90
-            val cw = if (fixedCanvasPx > 0) fixedCanvasPx else (((wdp + extraDp) * d).toInt() and 1.inv()).coerceAtLeast(2)
-            val ch = if (fixedCanvasPx > 0) fixedCanvasPx else (((hdp + extraDp) * d).toInt() and 1.inv()).coerceAtLeast(2)
-            if (icon != null) {
-                val out = android.graphics.Bitmap.createBitmap(cw, ch, android.graphics.Bitmap.Config.ARGB_8888)
-                // The big preview gets a barely visible backing so a launcher dialog that trims empty margins keeps the whole canvas.
-                if (fixedCanvasPx > 0) out.eraseColor(0x03FFFFFF)
-                // No density: the host must not rescale these pixels.
-                out.density = android.graphics.Bitmap.DENSITY_NONE
-                val cv = android.graphics.Canvas(out)
-                // The icon never exceeds the cell the launcher gave the widget: it shrinks to fit instead of being cut at the sides.
-                val vis = (basePx * scale).toInt().let { v -> if (minWdp > 0 && fixedCanvasPx == 0) minOf(v, (minWdp * d).toInt()) else v }.coerceAtLeast(8)
-                val ds = d * scale
-                val labelH = (14 * ds)
-                val block = vis + 2 * ds + labelH
-                val isCell = minWdp > 0 && fixedCanvasPx == 0
-                // The canvas is exactly the cell (no inflation, so nothing overflows into One UI's mandatory 1x1 widget corner clip).
-                // The icon+name block is centered in the cell like the launcher's own icons, but never closer than 8dp to the top edge,
-                // so the top corners of a Square icon stay clear of that clip.
-                val centered = (ch - block) / 2f
-                val top = Math.round(if (isCell) maxOf(centered, 8f * d) else maxOf(centered, 0f)).toFloat()
-                val left = Math.round((cw - vis) / 2f).toFloat()
-                val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
-                cv.drawBitmap(downscale(icon, vis), null, android.graphics.RectF(left, top, left + vis, top + vis), p)
-                if (label.isNotBlank()) {
-                    val tp = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                        color = android.graphics.Color.WHITE; textSize = 12f * ds
-                        setShadowLayer(3 * ds, 0f, 0f, 0x99000000.toInt())
-                    }
-                    val t = android.text.TextUtils.ellipsize(label, tp, cw - 4 * ds, android.text.TextUtils.TruncateAt.END).toString()
-                    cv.drawText(t, (cw - tp.measureText(t)) / 2f, top + vis + 2 * ds + 12f * ds, tp)
+            // The canvas is exactly the cell the launcher gave the widget (no inflation, so nothing overflows into the corner clip).
+            val cw = ((wdp * d).toInt() and 1.inv()).coerceAtLeast(2)
+            val ch = ((hdp * d).toInt() and 1.inv()).coerceAtLeast(2)
+            val r = widgetCornerRadiusPx(c)
+            val gap = 1 * d
+            val labelH = if (label.isBlank()) 0f else 14 * d
+            var vis = minOf(basePx, (wdp * d).toInt()).coerceAtLeast(8)
+            var block = vis + gap + labelH
+            var top = Math.round(maxOf((ch - block) / 2f, r)).toFloat()
+            var left = Math.round((cw - vis) / 2f).toFloat()
+            fun cornersClear(): Boolean {
+                if (r <= 0f) return true
+                for (y in floatArrayOf(top, top + vis)) for (x in floatArrayOf(left, left + vis)) {
+                    if (y < r && x < r && (x - r) * (x - r) + (y - r) * (y - r) > r * r) return false
+                    if (y < r && x > cw - r && (x - (cw - r)) * (x - (cw - r)) + (y - r) * (y - r) > r * r) return false
+                    if (y > ch - r && x < r && (x - r) * (x - r) + (y - (ch - r)) * (y - (ch - r)) > r * r) return false
+                    if (y > ch - r && x > cw - r && (x - (cw - r)) * (x - (cw - r)) + (y - (ch - r)) * (y - (ch - r)) > r * r) return false
                 }
-                result = out
+                return true
             }
-            return result
-        }
-
-        /** Largest side of the big (Samsung) add-to-home preview bitmap, enforced here for every screen size. */
-        const val MAX_BIG_PREVIEW_PX = 640
-
-        /** Share of the preview's width the icon fills in Samsung's add-to-home dialog (was 28%, still too big). */
-        const val PREVIEW_ICON_FRACTION = 0.17f
-
-        /** Canvas side and icon scale for the big preview: icon is PREVIEW_ICON_FRACTION of the canvas, canvas at most MAX_BIG_PREVIEW_PX. */
-        fun bigPreviewGeometry(basePx: Int): Pair<Int, Float> {
-            val canvas = (minOf(MAX_BIG_PREVIEW_PX.toFloat(), basePx * 2f / PREVIEW_ICON_FRACTION).toInt()) and 1.inv()
-            return canvas to (canvas * PREVIEW_ICON_FRACTION / basePx)
-        }
-
-        fun bigPreviewBitmap(c: Context, icon: android.graphics.Bitmap?, label: String, basePx: Int = launcherIconPx(c)): android.graphics.Bitmap? {
-            val (canvas, scale) = bigPreviewGeometry(basePx)
-            return composeBitmap(c, icon, label, 0, 0, extraDp = 0, scale = scale, fixedCanvasPx = canvas, basePx = basePx)
+            // Shrink until the block fits the cell under the top arc with every icon corner clear of every arc.
+            var guard = 0
+            while ((top + block > ch || !cornersClear()) && vis > 24 && guard++ < 200) {
+                vis -= 2
+                block = vis + gap + labelH
+                top = Math.round(maxOf((ch - block) / 2f, r)).toFloat()
+                left = Math.round((cw - vis) / 2f).toFloat()
+            }
+            val out = android.graphics.Bitmap.createBitmap(cw, ch, android.graphics.Bitmap.Config.ARGB_8888)
+            // No density: the host must not rescale these pixels.
+            out.density = android.graphics.Bitmap.DENSITY_NONE
+            val cv = android.graphics.Canvas(out)
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+            cv.drawBitmap(downscale(icon, vis), null, android.graphics.RectF(left, top, left + vis, top + vis), p)
+            if (label.isNotBlank()) {
+                val tp = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.WHITE; textSize = 12f * d
+                    setShadowLayer(3 * d, 0f, 0f, 0x99000000.toInt())
+                }
+                val t = android.text.TextUtils.ellipsize(label, tp, cw - 4 * d, android.text.TextUtils.TruncateAt.END).toString()
+                cv.drawText(t, (cw - tp.measureText(t)) / 2f, top + vis + gap + 12f * d, tp)
+            }
+            return out
         }
 
         /**

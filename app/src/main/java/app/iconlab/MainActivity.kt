@@ -10,7 +10,6 @@ import android.content.pm.ShortcutManager
 import android.graphics.*
 import android.graphics.drawable.Icon
 import android.net.Uri
-import android.widget.RemoteViews
 import android.widget.Toast
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -41,10 +40,18 @@ class MainActivity : ComponentActivity(), Actions {
         ui = ui.copy(name = "", launcherIconDp = visiblePx() / resources.displayMetrics.density, version = Updater.currentVersion(this))
         Feel.vibrate = getSharedPreferences("ui", MODE_PRIVATE).getBoolean("vibrate", true)
         getSharedPreferences("ui", MODE_PRIVATE).getInt("accent", 0).takeIf { it != 0 }?.let { C.picked = androidx.compose.ui.graphics.Color(it) }
-        // Re-draw existing widgets with the current sizing so old pins pick up fixes.
+        // Re-draw existing widgets with the current sizing so old pins pick up fixes. A pin keeps the cut and
+        // padding of the version that made it, so once per app version every pin is re-cut from its saved source
+        // (or trimmed of legacy padding): same position, same clean edges, whatever version pinned it.
         try {
             val am = getSystemService(AppWidgetManager::class.java)
-            for (id in am.getAppWidgetIds(ComponentName(this, IconWidget::class.java))) am.updateAppWidget(id, IconWidget.views(this, id))
+            val ids = am.getAppWidgetIds(ComponentName(this, IconWidget::class.java))
+            val recutKey = "recut_" + Updater.currentVersion(this)
+            if (!prefs().getBoolean(recutKey, false)) {
+                for (id in ids) IconWidget.recut(this, id)
+                prefs().edit().putBoolean(recutKey, true).apply()
+            }
+            for (id in ids) am.updateAppWidget(id, IconWidget.views(this, id))
         } catch (e: Exception) { }
         handle(intent)
         if (b != null) {
@@ -57,6 +64,7 @@ class MainActivity : ComponentActivity(), Actions {
                 image = img ?: ui.image,
                 editThumb = thumb ?: ui.editThumb,
                 shape = shapeBySavedName(b.getString("shape", savedNameOf(ui.shape))) ?: ui.shape,
+                shapePicked = b.getBoolean("shapePicked", ui.shapePicked),
                 zoom = b.getFloat("zoom", ui.zoom),
                 name = b.getString("name") ?: ui.name,
                 page = runCatching { Page.valueOf(b.getString("page", "MAIN")!!) }.getOrDefault(Page.MAIN),
@@ -89,6 +97,7 @@ class MainActivity : ComponentActivity(), Actions {
         outState.putString("feedback", ui.feedbackText)
         outState.putString("name", ui.name)
         outState.putString("shape", savedNameOf(ui.shape))
+        outState.putBoolean("shapePicked", ui.shapePicked)
         outState.putFloat("zoom", ui.zoom)
         outState.putInt("editingId", ui.editingId ?: -1)
     }
@@ -115,7 +124,7 @@ class MainActivity : ComponentActivity(), Actions {
             val sf = IconWidget.src(this, wid)
             val base = if (sf.exists()) BitmapFactory.decodeFile(sf.path) else if (f.exists()) BitmapFactory.decodeFile(f.path) else null
             val sh = shapeBySavedName(prefs().getString("ws_$wid", "")) ?: ui.shape
-            ui = ui.copy(editingId = wid, image = null, editThumb = base, shape = sh,
+            ui = ui.copy(editingId = wid, image = null, editThumb = base, shape = sh, shapePicked = true,
                 name = prefs().getString("wl_$wid", "").orEmpty(), status = null, blurTick = ui.blurTick + 1)
         } else if (i?.action == Intent.ACTION_MAIN && i.categories?.contains(Intent.CATEGORY_LAUNCHER) == true) {
             ui = ui.copy(editingId = null, editThumb = null)
@@ -137,7 +146,7 @@ class MainActivity : ComponentActivity(), Actions {
         super.onActivityResult(r, c, d)
         if (r == 7 && c == Activity.RESULT_OK && d?.data != null) load(d.data!!)
     }
-    override fun setShape(s: IconShape) { ui = ui.copy(shape = s) }
+    override fun setShape(s: IconShape) { ui = ui.copy(shape = s, shapePicked = true) }
     override fun setName(n: String) { ui = ui.copy(name = capWords(n)) }
     /** First letter of the name and of every word after a space is a capital. Length never changes, so the cursor stays put. */
     private fun capWords(n: String): String {
@@ -224,22 +233,20 @@ class MainActivity : ComponentActivity(), Actions {
         val pinned = shaped(1024)
         save(pinned, IconWidget.pending(this))
         save(IconWidget.downscale(ui.image!!, minOf(ui.image!!.width, 1536)), IconWidget.pendingSrc(this))
-        // Small preview: just the icon and its name at launcher size, no extra cell padding, so the launcher's prompt stays compact.
-        val dens = resources.displayMetrics.density
-        val iconDp = IconWidget.launcherIconPx(this) / dens
-        // Canvas = launcher icon + 4dp gap + 18dp name line, plus 4dp on every side, so nothing clips.
-        // Samsung's "Add to Home screen?" dialog scales the preview up to fill its box, so the icon is drawn small inside a
-        // large transparent square (about 17% of its width) at double resolution: it then shows small and stays sharp.
-        val big = android.os.Build.MANUFACTURER.equals("samsung", ignoreCase = true) || prefs().getBoolean("force_big_preview", false)
-        val preview = if (big) RemoteViews(packageName, R.layout.widget_preview).also { v -> IconWidget.bigPreviewBitmap(this, pinned, ui.name)?.let { v.setImageViewBitmap(R.id.img, it) } }
-            else IconWidget.compose(this, pinned, ui.name, Math.ceil(iconDp + 8.0).toInt(), Math.ceil(iconDp + 22.0 + 8.0).toInt(), extraDp = 0, layoutRes = R.layout.widget_preview)
+        // Small real-view preview (icon + name): no giant bitmap, so the launcher's sheet shows the picture
+        // instead of falling back to a white box.
+        val preview = IconWidget.widgetPreview(this, pinned, ui.name)
         if (android.os.Build.VERSION.SDK_INT >= 35) try {
             m.setWidgetPreview(ComponentName(this, IconWidget::class.java), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, preview)
         } catch (e: Exception) { }
         prefs().edit().putString("pending_label", ui.name).putString("pending_shape", savedNameOf(ui.shape)).apply()
         // The launcher's own dialog shows this instead of a blank cell.
         m.requestPinAppWidget(ComponentName(this, IconWidget::class.java), Bundle().apply { putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, preview) }, null)
-        ui = ui.copy(status = "Confirm on the launcher prompt. Remove it later like any widget.")
+        // This icon is done: the composer starts over - no picture, no name, nothing selected in the picker -
+        // whether he confirms the sheet or backs out of it (Ezzy 2026-12-08: "gone and dead"). Right away, not
+        // on return: some launchers show their sheet as an overlay that never pauses this activity.
+        ui = UiState(launcherIconDp = ui.launcherIconDp, version = ui.version, blurTick = ui.blurTick + 1,
+            status = "Confirm on the launcher prompt. Remove it later like any widget.")
     }
 
     private fun updateWidget(id: Int) {

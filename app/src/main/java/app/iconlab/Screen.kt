@@ -41,6 +41,8 @@ import kotlin.math.roundToInt
 data class UiState(
     val image: Bitmap? = null,
     val shape: IconShape = IconShape.PHONE,
+    /** False until he taps a shape tile (and cleared when the composer resets after a pin): no tile shows selected. */
+    val shapePicked: Boolean = false,
     val zoom: Float = 1f,
     val name: String = "",
     val editingId: Int? = null,
@@ -386,7 +388,7 @@ fun ShapeCard(s: UiState, a: Actions) {
     // Near-square tiles with the icon at about half the tile width, so a shape never touches the tile edge.
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         pickerEntries(phoneShape).forEach { (sh, label) ->
-            val on = sh == s.shape
+            val on = sh == s.shape && s.shapePicked
             Column(
                 Modifier.weight(1f).aspectRatio(0.86f).focusRing(RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp))
                     .background(Brush.verticalGradient(if (on) listOf(C.AccentTop, C.Accent) else listOf(C.Tile, C.Raised)))
