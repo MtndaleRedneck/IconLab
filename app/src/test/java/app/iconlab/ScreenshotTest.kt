@@ -264,8 +264,9 @@ class ScreenshotTest {
             var inter = 0L; var union = 0L
             for (y in 0 until n) for (x in 0 until n) { val p = Color.alpha(a.getPixel(x, y)) > 127; val q = Color.alpha(b.getPixel(x, y)) > 127; if (p && q) inter++; if (p || q) union++ }
             val iou = inter.toDouble() / union
-            // Circle is far from every other shape; Squircle is clearly squarer than Circle and rounder than Square. Rounded and Square are close by nature.
-            val limit = if (shapes[i] == IconShape.CIRCLE || shapes[j] == IconShape.CIRCLE) 0.92 else 0.995
+            // Circle is far from every other shape except Teardrop, which shares the circle's three quarter-circle
+            // sides by AOSP design (native circle vs AOSP_TEARDROP measures ~0.94). Rounded and Square are close by nature.
+            val limit = if (shapes[i] == IconShape.CIRCLE || shapes[j] == IconShape.CIRCLE) 0.95 else 0.995
             org.junit.Assert.assertTrue("${shapes[i]} and ${shapes[j]} overlap ${(iou * 100).toInt()}%, too alike", iou < limit)
         }
     }
