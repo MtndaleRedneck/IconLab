@@ -1,3 +1,10 @@
-## Icon Lab 1.2.1
+## Icon Lab 1.2.2
 
-Every shape now comes from Android, not from Icon Lab. The first option is your phone's own shape and is named after it (Squircle on Samsung, Circle on phones with round icons). If your phone's shape is the same as one of the fixed options, that option swaps to a different shape so you never see two identical ones. Circle, Square, Rounded and Teardrop are Android's own shapes. The picture in the app, the Add to Home preview and the pinned icon all use the same shape, and the pinned icon is the same size as every other icon on your home screen, with its corners kept clear of the launcher's rounding. The Add to Home picture stays small. Accent colors match the standard set and order, and the header, cards and buttons match the shared design.
+- Shape picker: the first option is your phone's own shape, followed by Circle, Rounded, Square and Teardrop. If your phone's shape is one of those, Squircle takes its place. Circle is a proper circle.
+- Square has four square corners.
+- Add to Home screen no longer shows a blank confirmation.
+- The pinned icon sits level with your other home screen icons, for every shape.
+- The main screen is more compact: the picture takes about a third of the screen.
+- The keyboard stays closed when you open the app, including after Update icon.
+- The top bar sits in the same place on every screen.
+- The shape picker has roomier tiles with the icon inset.

@@ -40,10 +40,10 @@ val AppFont = FontFamily.Default  // system font, like the other apps
 
 object T {
     val Title = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.ExtraBold, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.6).sp, color = C.Text)
-    val Heading = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 24.sp, color = C.Text)
+    val Heading = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 24.sp, color = C.Text)
     val Body = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 22.sp, color = C.Text)
     val BodyStrong = Body.copy(fontWeight = FontWeight.SemiBold)
-    val Caption = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, color = C.Muted)
+    val Caption = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 17.sp, color = C.Muted)
     val Label = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 1.0.sp, color = C.Muted)
 }
 

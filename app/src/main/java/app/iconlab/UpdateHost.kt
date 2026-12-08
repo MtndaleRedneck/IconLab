@@ -13,6 +13,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -96,10 +101,11 @@ fun UpdateHost() {
     }
 
     updateUi?.let { u ->
+        val dialogShape = RoundedCornerShape(22.dp)   // 20 to 24dp
         when (u) {
             is UpdateUi.Offer -> AlertDialog(
                 onDismissRequest = { updateUi = null },
-                containerColor = C.Raised,
+                containerColor = C.Surface, shape = dialogShape,
                 title = { Text("Icon Lab ${u.info.versionName} is available", style = T.Heading) },
                 text = {
                     Column {
@@ -112,41 +118,63 @@ fun UpdateHost() {
                                     if (it.startsWith("## ")) {
                                         Spacer(Modifier.height(4.dp))
                                         Text(it.drop(3), style = T.BodyStrong.copy(fontWeight = FontWeight.Bold))
-                                    } else Text("\u2022 $it", style = T.Body)
+                                    } else Text("\u2022 $it", style = T.Body.copy(color = C.Muted, fontSize = 14.sp))
                                     Spacer(Modifier.height(4.dp))
                                 }
                             }
                         }
+                        Spacer(Modifier.height(14.dp))
+                        DialogButton("Update", primary = true) { startUpdate(u.info) }
+                        Spacer(Modifier.height(8.dp))
+                        DialogButton("Later") { updateUi = null }
+                        Spacer(Modifier.height(8.dp))
+                        DialogButton("Skip this version") { prefs.edit().putString("skipped_update", u.info.versionName).apply(); updateUi = null }
                     }
                 },
-                confirmButton = { TextButton({ startUpdate(u.info) }) { Text("Update", style = T.BodyStrong.copy(color = C.Accent, fontWeight = FontWeight.Bold)) } },
-                dismissButton = {
-                    Row {
-                        TextButton({ prefs.edit().putString("skipped_update", u.info.versionName).apply(); updateUi = null }) { Text("Skip this version", style = T.Body.copy(color = C.Muted)) }
-                        TextButton({ updateUi = null }) { Text("Later", style = T.Body.copy(color = C.Muted)) }
-                    }
-                },
+                confirmButton = {},
             )
             is UpdateUi.Downloading -> AlertDialog(
                 onDismissRequest = {},
-                containerColor = C.Raised,
+                containerColor = C.Surface, shape = dialogShape,
                 title = { Text("Downloading ${u.info.versionName}", style = T.Heading) },
                 text = {
                     Column {
-                        LinearProgressIndicator(progress = { u.progress }, modifier = Modifier.fillMaxWidth(), color = C.Accent, trackColor = C.Surface)
+                        LinearProgressIndicator(progress = { u.progress }, modifier = Modifier.fillMaxWidth(), color = C.Accent, trackColor = C.Outline)
                         Spacer(Modifier.height(8.dp))
                         Text("${(u.progress * 100).toInt()}%", style = T.Caption.copy(color = C.Muted))
+                        Spacer(Modifier.height(14.dp))
+                        DialogButton("Cancel") { updateJob?.cancel() }
                     }
                 },
-                confirmButton = { TextButton({ updateJob?.cancel() }) { Text("Cancel", style = T.Body.copy(color = C.Muted)) } },
+                confirmButton = {},
             )
             is UpdateUi.Failed -> AlertDialog(
                 onDismissRequest = { updateUi = null },
-                containerColor = C.Raised,
+                containerColor = C.Surface, shape = dialogShape,
                 title = { Text("Update not installed", style = T.Heading) },
-                text = { Text(u.message, style = T.Body.copy(color = C.Muted)) },
-                confirmButton = { TextButton({ updateUi = null }) { Text("OK", style = T.BodyStrong.copy(color = C.Accent)) } },
+                text = {
+                    Column {
+                        Text(u.message, style = T.Body.copy(color = C.Muted, fontSize = 14.sp))
+                        Spacer(Modifier.height(14.dp))
+                        DialogButton("OK", primary = true) { updateUi = null }
+                    }
+                },
+                confirmButton = {},
             )
         }
+    }
+}
+
+/** Dialog buttons: the confirm is the accent ombre button, a dismiss is a flat dark button (14dp corners, 48dp tall, 14sp bold). */
+@Composable
+private fun DialogButton(text: String, primary: Boolean = false, onClick: () -> Unit) {
+    if (primary) PrimaryButton(text, true, Modifier.fillMaxWidth(), corner = 14.dp, minHeight = 48.dp, fontSize = 14.sp, onClick = onClick)
+    else {
+        val tap = rememberTap()
+        val shape = RoundedCornerShape(14.dp)
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).focusRing(shape).clip(shape).background(C.HeaderBtn).clickable { tap(); onClick() },
+            contentAlignment = androidx.compose.ui.Alignment.Center
+        ) { Text(text, style = T.Heading.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.Text)) }
     }
 }

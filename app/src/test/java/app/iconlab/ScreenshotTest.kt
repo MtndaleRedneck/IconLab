@@ -196,9 +196,24 @@ class ScreenshotTest {
         }
     }
 
-    // The picker row as each phone builds it: the phone's own mask first, named after the live shape. When the phone's
-    // mask duplicates a fixed option, that box switches to the embedded AOSP squircle so two identical shapes never show.
-    // Top row: Samsung-style (live mask = squircle). Bottom row: Pixel-style (live mask = circle, Circle box shows the substitute).
+    // The picker row as the app draws it: five near-square tiles, the icon at about half the tile width, Squircle selected (the default).
+    @Test fun pickerRow() = shot(UiState(image = art(), name = "Podcasts"))
+    @Test fun pickerRowEmpty() = shot(UiState(shape = IconShape.CIRCLE))
+    @Test fun pickerSquare() = shot(UiState(image = art(), shape = IconShape.SQUARE))
+
+    @Test fun phoneShapeIsFirstAndDefaultAndNeverDuplicated() {
+        org.junit.Assert.assertEquals(IconShape.PHONE, UiState().shape)
+        // Samsung-style phone (squircle mask): its own shape first, then Circle, Rounded, Square, Teardrop.
+        org.junit.Assert.assertEquals(listOf("Squircle", "Circle", "Rounded", "Square", "Teardrop"), pickerEntries(IconShape.SQUIRCLE).map { it.second })
+        // Round-icon phone: the phone's Circle is first and the fixed Circle slot is taken by the Squircle, so no shape shows twice.
+        org.junit.Assert.assertEquals(listOf("Circle", "Squircle", "Rounded", "Square", "Teardrop"), pickerEntries(IconShape.CIRCLE).map { it.second })
+        for (ph in listOf(IconShape.SQUIRCLE, IconShape.CIRCLE, IconShape.ROUNDED, IconShape.SQUARE, IconShape.TEARDROP))
+            org.junit.Assert.assertEquals(5, pickerEntries(ph).map { it.second }.toSet().size)
+        org.junit.Assert.assertEquals(IconShape.PHONE, shapeBySavedName("SQUIRCLE"))
+        org.junit.Assert.assertEquals(IconShape.SQUIRCLE, shapeBySavedName("SQUIRCLE_FIXED"))
+    }
+
+    // Both rows as the app draws them: Samsung-style (phone mask is a squircle) on top, round-icon phone below.
     @Test fun pickerRowsByPhoneShape() = paparazzi.snapshot {
         IconLabTheme {
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().background(C.Bg).padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp)) {
@@ -206,8 +221,6 @@ class ScreenshotTest {
                     androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
                         pickerEntries(phone).forEach { (sh, label) ->
                             androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                // Previews have no system mask, so the phone tile is drawn with the shape the
-                                // phone's mask was detected as - what the phone itself would draw there.
                                 IconArt(art(), if (sh == IconShape.PHONE) phone else sh, 1f, 48.dp)
                                 androidx.compose.material3.Text(label, style = T.Caption.copy(fontSize = 11.sp, color = C.Muted), maxLines = 1)
                             }
@@ -216,5 +229,69 @@ class ScreenshotTest {
                 }
             }
         }
+    }
+
+    private fun maskBitmap(sh: IconShape, n: Int): Bitmap {
+        val m = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        Canvas(m).drawPath(maskPath(sh, 0f, 0f, n.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        return m
+    }
+
+    @Test fun circleIsACircleAndSquircleIsNot() {
+        val n = 400
+        val c = maskBitmap(IconShape.CIRCLE, n)
+        // Every pixel well inside the radius is full, every pixel well outside is empty, at all angles.
+        for (deg in 0 until 360 step 3) {
+            val r = Math.toRadians(deg.toDouble())
+            val inside = c.getPixel((200 + 196 * Math.cos(r)).toInt().coerceIn(0, n - 1), (200 + 196 * Math.sin(r)).toInt().coerceIn(0, n - 1))
+            val outside = c.getPixel((200 + 204 * Math.cos(r)).toInt().coerceIn(0, n - 1), (200 + 204 * Math.sin(r)).toInt().coerceIn(0, n - 1))
+            org.junit.Assert.assertTrue("circle inside at $deg", Color.alpha(inside) > 200)
+            if (Math.abs(Math.cos(r)) < 0.99 && Math.abs(Math.sin(r)) < 0.99) org.junit.Assert.assertTrue("circle outside at $deg", Color.alpha(outside) < 50)
+        }
+        // The AOSP squircle fills the diagonal corners: its pixel at 45 degrees and 0.74 of the radius is full, the circle's is empty.
+        val sq = maskBitmap(IconShape.SQUIRCLE, n)
+        val px = (200 + 200 * 1.08 * Math.cos(Math.PI / 4)).toInt(); val py = (200 + 200 * 1.08 * Math.sin(Math.PI / 4)).toInt()
+        org.junit.Assert.assertTrue("squircle fills the diagonal", Color.alpha(sq.getPixel(px, py)) > 200)
+        val dx = (200 + 200 * 1.08 * Math.cos(Math.PI / 4)).toInt(); val dy = (200 + 200 * 1.08 * Math.sin(Math.PI / 4)).toInt()
+        org.junit.Assert.assertTrue("circle leaves the diagonal corner empty", Color.alpha(c.getPixel(dx, dy)) < 20)
+    }
+
+    @Test fun everyShapePairIsClearlyDifferent() {
+        val n = 200
+        val shapes = pickerEntries(IconShape.SQUIRCLE).map { it.first }
+        for (i in shapes.indices) for (j in i + 1 until shapes.size) {
+            val a = maskBitmap(shapes[i], n); val b = maskBitmap(shapes[j], n)
+            var inter = 0L; var union = 0L
+            for (y in 0 until n) for (x in 0 until n) { val p = Color.alpha(a.getPixel(x, y)) > 127; val q = Color.alpha(b.getPixel(x, y)) > 127; if (p && q) inter++; if (p || q) union++ }
+            val iou = inter.toDouble() / union
+            // Circle is far from every other shape; Squircle is clearly squarer than Circle and rounder than Square. Rounded and Square are close by nature.
+            val limit = if (shapes[i] == IconShape.CIRCLE || shapes[j] == IconShape.CIRCLE) 0.92 else 0.995
+            org.junit.Assert.assertTrue("${shapes[i]} and ${shapes[j]} overlap ${(iou * 100).toInt()}%, too alike", iou < limit)
+        }
+    }
+
+    @Test fun squareHasFourSquareCorners() {
+        val n = 300
+        val m = maskBitmap(IconShape.SQUARE, n)
+        for ((x, y) in listOf(0 to 0, n - 1 to 0, 0 to n - 1, n - 1 to n - 1)) org.junit.Assert.assertTrue("square corner $x,$y", Color.alpha(m.getPixel(x, y)) > 250)
+        // The shaped picture too: corner pixels of a solid picture stay opaque on all four corners.
+        val solid = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888).also { Canvas(it).drawColor(Color.RED) }
+        val cut = shapedBitmap(paparazzi.context.resources, solid, IconShape.SQUARE, 1f, 300)
+        for ((x, y) in listOf(0 to 0, 299 to 0, 0 to 299, 299 to 299)) org.junit.Assert.assertTrue("cut corner $x,$y", Color.alpha(cut.getPixel(x, y)) > 250)
+    }
+
+    @Test fun pinnedIconIsCenteredAndClearOfTheTopCorners() {
+        val ctx = paparazzi.context
+        val d = ctx.resources.displayMetrics.density
+        val icon = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888).also { Canvas(it).drawColor(0xFF2AA198.toInt()) }
+        val wdp = 68; val hdp = 88
+        val bmp = IconWidget.composeBitmap(ctx, icon, "", wdp, hdp)!!
+        // The canvas is exactly the cell: no inflation.
+        org.junit.Assert.assertTrue("canvas ${bmp.width}x${bmp.height} must be the cell", Math.abs(bmp.height - hdp * d) <= 2 && Math.abs(bmp.width - wdp * d) <= 2)
+        var y0 = bmp.height; var y1 = -1
+        for (y in 0 until bmp.height) for (x in 0 until bmp.width step 3) if (Color.alpha(bmp.getPixel(x, y)) > 200) { if (y < y0) y0 = y; if (y > y1) y1 = y }
+        val above = y0.toFloat(); val below = (bmp.height - (y1 + 1)).toFloat()
+        org.junit.Assert.assertTrue("icon sits too low: $above px above, $below px below", above <= below)
+        org.junit.Assert.assertTrue("icon top ${above}px is closer than 8dp to the cell top", above >= 8f * d - 1)
     }
 }

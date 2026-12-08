@@ -26,13 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-private fun Header(title: String, onBack: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        HeaderTile("Back", onBack) { GlyphIcon(Glyph.BACK, C.Text, 24.dp) }
-        Spacer(Modifier.width(12.dp))
-        Text(title, style = T.Heading.copy(fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
-    }
-}
+private fun Header(title: String, onBack: () -> Unit) =
+    TopBar(title, leading = { HeaderTile("Back", onBack) { GlyphIcon(Glyph.BACK, C.Text, 24.dp) } })
 
 /** Same compact button BingeMote uses on its Settings screens: 48dp tall, 14dp corners, ombre. */
 @Composable
@@ -59,7 +54,7 @@ fun SettingToggle(checked: Boolean) {
 private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val view = androidx.compose.ui.platform.LocalView.current
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 32.dp)
+        Modifier.fillMaxWidth().heightIn(min = 32.dp).focusRing(RoundedCornerShape(8.dp))
             .toggleable(value = checked, role = Role.Switch) { next ->
                 if (next) view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                 onChange(next)
@@ -72,7 +67,7 @@ private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 }
 
 @Composable
-fun SettingsScreen(s: UiState, a: Actions) {
+fun SettingsScreen(s: UiState, a: Actions, scroll: androidx.compose.foundation.ScrollState) {
     val tap = rememberTap()
     val view = androidx.compose.ui.platform.LocalView.current
     // Same as BingeMote: "You're up to date." shows for 5 seconds, then the row goes back to just the version.
@@ -80,11 +75,10 @@ fun SettingsScreen(s: UiState, a: Actions) {
         if (s.updateResult == "You're up to date." && !s.checking) { kotlinx.coroutines.delay(5000); a.clearUpdateResult() }
     }
     Column(
-        Modifier.fillMaxSize().background(C.Bg).windowInsetsPadding(WindowInsets.systemBars)
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        Modifier.fillMaxSize().background(C.Bg).windowInsetsPadding(WindowInsets.systemBars).padding(horizontal = 16.dp)
     ) {
         Header("Settings", a::back)
+        Column(Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
 
         SectionCard("Accent color", bottomPad = 14.dp) {
             AccentSwatches.chunked(4).forEach { row ->
@@ -93,7 +87,7 @@ fun SettingsScreen(s: UiState, a: Actions) {
                         val on = C.picked == col
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             Box(
-                                Modifier.size(48.dp).clip(CircleShape)
+                                Modifier.size(48.dp).focusRing(CircleShape).clip(CircleShape)
                                     .semantics { contentDescription = "Accent color, $name"; selected = on }
                                     .clickable(role = Role.RadioButton) { tap(); a.setAccent(col) },
                                 contentAlignment = Alignment.Center
@@ -113,7 +107,7 @@ fun SettingsScreen(s: UiState, a: Actions) {
 
         SectionCard("Feedback & bugs", bottomPad = 10.dp) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { tap(); a.openFeedbackPage() },
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).focusRing(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { tap(); a.openFeedbackPage() },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Send feedback, report a bug, or suggest a feature", style = T.BodyStrong.copy(fontSize = 14.sp, lineHeight = 20.sp), modifier = Modifier.weight(1f))
@@ -124,41 +118,39 @@ fun SettingsScreen(s: UiState, a: Actions) {
 
         // Updates card: locked at the very bottom of Settings, the version inside it.
         SectionCard("", topPad = 17.dp, bottomPad = 13.dp) {
-            SettingsButton(if (s.checking) "Checking\u2026" else "Check for updates", enabled = !s.checking) { a.checkForUpdates() }
-            if (s.updateResult != null && s.updateResult != "You're up to date.") {
-                Spacer(Modifier.height(8.dp))
-                Text(s.updateResult, style = T.Caption.copy(fontSize = 12.sp))
-            }
+            SettingsButton(if (s.checking) "Checking..." else "Check for updates", enabled = !s.checking) { a.checkForUpdates() }
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Version ${s.version}", style = T.Caption.copy(fontSize = 12.sp))
                 Spacer(Modifier.weight(1f))
-                if (s.updateResult == "You're up to date.") Text(s.updateResult, style = T.Caption.copy(fontSize = 12.sp))
+                if (s.updateResult != null) Text(s.updateResult, style = T.Caption.copy(fontSize = 12.sp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
             }
         }
     }
-}
+        }
+    }
 
 @Composable
 fun FeedbackScreen(s: UiState, a: Actions) {
     val c = Feedback.context(s.version, androidx.compose.ui.platform.LocalContext.current)
     Column(
-        Modifier.fillMaxSize().background(C.Bg).windowInsetsPadding(WindowInsets.systemBars).imePadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        Modifier.fillMaxSize().background(C.Bg).windowInsetsPadding(WindowInsets.systemBars).imePadding().padding(horizontal = 16.dp)
     ) {
         Header("Feedback", a::back)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
 
         SectionCard("") {
-            Text("Tell us what is on your mind: a bug, an idea, or general feedback. Reports may become public issues on GitHub, so leave out personal details.", style = T.Caption.copy(fontSize = 13.sp, lineHeight = 18.sp))
+            Text("Tell us what is on your mind: a bug, an idea, or general feedback. Reports may become public issues on GitHub, so leave out personal details.", style = T.Caption.copy(fontSize = 12.sp, lineHeight = 17.sp))
             Spacer(Modifier.height(10.dp))
             androidx.compose.material3.OutlinedTextField(
                 s.feedbackText, { a.setFeedbackText(it.take(3000)) },
                 label = { Text("Your message") },
                 minLines = 4,
                 modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
                 colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                     focusedTextColor = C.Text, unfocusedTextColor = C.Text,
+                    focusedLabelColor = C.Accent, unfocusedLabelColor = C.Muted, unfocusedPlaceholderColor = C.Muted, focusedPlaceholderColor = C.Muted,
                     focusedBorderColor = C.Accent, unfocusedBorderColor = C.TrackGray,
                     cursorColor = C.Accent,
                 ),
@@ -166,7 +158,7 @@ fun FeedbackScreen(s: UiState, a: Actions) {
         }
 
         SectionCard("What will be sent") {
-            Text(Feedback.preview(s.feedbackText, c), style = T.Caption.copy(fontSize = 13.sp, lineHeight = 19.sp))
+            Text(Feedback.preview(s.feedbackText, c), style = T.Caption.copy(fontSize = 12.sp, lineHeight = 17.sp))
         }
 
         SectionCard("GitHub issue") {
@@ -181,4 +173,5 @@ fun FeedbackScreen(s: UiState, a: Actions) {
             SettingsButton("Open private form", enabled = true) { a.openPrivateForm() }
         }
     }
-}
+        }
+    }

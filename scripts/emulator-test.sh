@@ -22,6 +22,7 @@ wait_for() { # wait_for <seconds> <ui.py command> [args...]
   local end=$(( $(date +%s) + $1 )); shift
   while [ "$(date +%s)" -lt "$end" ]; do ui "$@" && return 0; sleep 1; done; return 1
 }
+kbd_shown() { adb shell dumpsys input_method 2>/dev/null | tr -d '\r' | grep -q 'mInputShown=true'; }
 launch() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
 
 [ -f "$APK" ] || fail "debug APK missing"
@@ -34,6 +35,9 @@ echo "== 1. name field resets on every open =="
 launch
 wait_for 30 has text="Choose an image" || fail "app did not show the empty state"
 ui has text="No name" || fail "name field not empty on first open"
+sleep 2
+kbd_shown && fail "keyboard opened by itself on first open"
+shot first-open-no-keyboard
 ui tap cls=android.widget.EditText || fail "no name field to tap"
 sleep 1
 adb shell input text Zed
@@ -190,6 +194,11 @@ ui tap text="Update icon" last=1 || fail "update button tap"
 sleep 3
 adb shell input keyevent KEYCODE_HOME; sleep 3
 shot home-after-update
+# reopen after Update icon: the keyboard must stay closed and the name field unfocused
+launch; sleep 4
+kbd_shown && fail "keyboard opened by itself after Update icon and reopen"
+shot reopen-after-update
+adb shell input keyevent KEYCODE_HOME; sleep 2
 python3 - "$OUT" <<'PY'
 import sys
 from PIL import Image, ImageChops
