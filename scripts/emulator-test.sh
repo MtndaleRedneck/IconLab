@@ -90,7 +90,8 @@ adb shell content update --uri content://media/external/images/media/$ID --bind 
 SIZE=$(adb shell content query --uri content://media/external/images/media/$ID --projection _size | tr -d '\r' | sed -n 's/.*_size=\([0-9]*\).*/\1/p' | head -1)
 echo "MediaStore row id=$ID size=$SIZE"
 [ "${SIZE:-0}" -gt 0 ] || fail "test image is empty in MediaStore"
-adb shell am start -a android.intent.action.SEND -t image/png -n $PKG/.MainActivity --grant-read-uri-permission --eu android.intent.extra.STREAM "content://media/external/images/media/$ID" >/dev/null
+share_image() { adb shell am start -a android.intent.action.SEND -t image/png -n $PKG/.MainActivity --grant-read-uri-permission --eu android.intent.extra.STREAM "content://media/external/images/media/$ID" >/dev/null; }
+share_image
 wait_for 30 hasbtn text="Add to home screen" || { adb logcat -d -s IconLab:D AndroidRuntime:E | tail -60; fail "image did not load (add button stayed disabled)"; }
 sleep 2
 shot image-loaded
@@ -152,6 +153,9 @@ for try in 1 2 3 4 5 6; do
     if widget_anywhere; then PINNED=1; SHEET_SEEN=1; break; fi
   fi
   launch; sleep 2
+  # The composer resets when the sheet closes, so a retry must share the image again before Add is enabled.
+  share_image
+  wait_for 15 hasbtn text="Add to home screen" || true
   ui tapbtn text="Add to home screen" 2>/dev/null || true
   sleep 4
 done

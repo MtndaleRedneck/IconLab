@@ -102,19 +102,16 @@ class ScreenshotTest {
         }
     }
 
-    @Test fun samsungPreviewSizeOnEveryScreen() {
-        val ctx = paparazzi.context
+    @Test fun pinPreviewStaysUnderTheBinderLimit() {
+        // The pin preview is a real layout plus this one icon bitmap. A RemoteViews bitmap travels inside the
+        // Binder transaction (~1 MB ceiling for everything in it); the old 640px preview bitmap was 1.6 MB and
+        // never arrived, so Samsung's dialog showed a huge white fallback box with no picture.
         val icon = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888).also { Canvas(it).drawColor(0xFF2AA198.toInt()) }
-        // screen widths 1080, 1440 (S22 Ultra class), 1600 and 2160 px; launcherIconPx is 127.4/746 of the width
-        for (w in listOf(1080, 1440, 1600, 2160)) {
-            val base = (w * 127.4f / 746f).toInt()
-            val big = IconWidget.bigPreviewBitmap(ctx, icon, "Icon", base)!!
-            org.junit.Assert.assertTrue("width $w: preview ${big.width} px must be at most ${IconWidget.MAX_BIG_PREVIEW_PX}", big.width <= IconWidget.MAX_BIG_PREVIEW_PX && big.height <= IconWidget.MAX_BIG_PREVIEW_PX)
-            var x0 = big.width; var x1 = -1
-            for (y in 0 until big.height step 4) for (x in 0 until big.width) if (Color.alpha(big.getPixel(x, y)) > 200 && Color.green(big.getPixel(x, y)) > 120) { if (x < x0) x0 = x; if (x > x1) x1 = x }
-            val frac = (x1 - x0 + 1).toFloat() / big.width
-            org.junit.Assert.assertTrue("width $w: icon is $frac of the preview width", frac in 0.15f..0.19f)
-        }
+        val small = IconWidget.downscale(icon, IconWidget.PREVIEW_ICON_PX)
+        org.junit.Assert.assertEquals(IconWidget.PREVIEW_ICON_PX, small.width)
+        org.junit.Assert.assertTrue("preview bitmap ${small.width}px is ${small.width * small.height * 4} bytes", small.width * small.height * 4 <= 256 * 1024)
+        // The RemoteViews itself must build (layout ids and view types are checked at inflation time).
+        IconWidget.widgetPreview(paparazzi.context, icon, "Icon")
     }
 
     // Light picture with a dark center: light corners on every side, so any shape difference shows on all four corners.
@@ -131,15 +128,15 @@ class ScreenshotTest {
         }
     }
 
-    // The add-to-home preview as the Samsung dialog shows it: scaled to fill the dialog's box.
+    // The add-to-home preview content as the dialog shows it: the shaped picture itself, small, on the sheet.
     @Test fun samsungPreviewInDialog() = paparazzi.snapshot {
         val ctx = paparazzi.context
         val icon = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888).also { val c = Canvas(it); c.drawColor(0xFF1AA6B7.toInt()); c.drawCircle(512f, 512f, 250f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }) }
         val shaped = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888)
         shaped.let { s -> val c = Canvas(s); c.drawBitmap(icon, 0f, 0f, null); val m = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888); Canvas(m).drawPath(maskPath(IconShape.SQUIRCLE, 0f, 0f, 1024f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }); c.drawBitmap(m, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }) }
-        val big = IconWidget.bigPreviewBitmap(ctx, shaped, "Icon")!!
+        val big = IconWidget.downscale(shaped, IconWidget.PREVIEW_ICON_PX)
         val dens = ctx.resources.displayMetrics.density
-        val stock = IconWidget.composeBitmap(ctx, shaped, "Icon", Math.ceil(IconWidget.launcherIconPx(ctx) / dens + 8.0).toInt(), Math.ceil(IconWidget.launcherIconPx(ctx) / dens + 30.0).toInt(), extraDp = 0)!!
+        val stock = IconWidget.composeBitmap(ctx, shaped, "Icon", Math.ceil(IconWidget.launcherIconPx(ctx) / dens + 8.0).toInt(), Math.ceil(IconWidget.launcherIconPx(ctx) / dens + 30.0).toInt())!!
         IconLabTheme {
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.White).padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
                 androidx.compose.foundation.Image(big.asImageBitmap(), null, androidx.compose.ui.Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Color(0xFFEEEEEE)), contentScale = androidx.compose.ui.layout.ContentScale.FillWidth)
@@ -162,7 +159,7 @@ class ScreenshotTest {
         val wdp = 68; val hdp = 88
         fun refTile(): Bitmap {
             val icon = shapedBitmap(ctx.resources, art, IconShape.PHONE, 1f, 1024)
-            val bmp = IconWidget.composeBitmap(ctx, icon, "Apps", 0, 0, extraDp = 0, basePx = base)!!
+            val bmp = IconWidget.composeBitmap(ctx, icon, "Apps", 0, 0, basePx = base)!!
             val cw = (wdp * d).toInt(); val ch = (hdp * d).toInt()
             val out = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888)
             Canvas(out).drawBitmap(bmp, (cw - bmp.width) / 2f, (ch - bmp.height) / 2f, null)
@@ -196,10 +193,11 @@ class ScreenshotTest {
         }
     }
 
-    // The picker row as the app draws it: five near-square tiles, the icon at about half the tile width, Squircle selected (the default).
-    @Test fun pickerRow() = shot(UiState(image = art(), name = "Podcasts"))
+    // The picker row as the app draws it: five near-square tiles, the icon at about half the tile width. A tile
+    // shows selected only after he taps one (shapePicked); after a pin the composer resets and nothing is selected.
+    @Test fun pickerRow() = shot(UiState(image = art(), name = "Podcasts", shapePicked = true))
     @Test fun pickerRowEmpty() = shot(UiState(shape = IconShape.CIRCLE))
-    @Test fun pickerSquare() = shot(UiState(image = art(), shape = IconShape.SQUARE))
+    @Test fun pickerSquare() = shot(UiState(image = art(), shape = IconShape.SQUARE, shapePicked = true))
 
     @Test fun phoneShapeIsFirstAndDefaultAndNeverDuplicated() {
         org.junit.Assert.assertEquals(IconShape.PHONE, UiState().shape)
@@ -281,18 +279,20 @@ class ScreenshotTest {
         for ((x, y) in listOf(0 to 0, 299 to 0, 0 to 299, 299 to 299)) org.junit.Assert.assertTrue("cut corner $x,$y", Color.alpha(cut.getPixel(x, y)) > 250)
     }
 
-    @Test fun pinnedIconIsCenteredAndClearOfTheTopCorners() {
+    @Test fun pinnedIconIsClearOfTheLauncherCornerClip() {
         val ctx = paparazzi.context
-        val d = ctx.resources.displayMetrics.density
         val icon = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888).also { Canvas(it).drawColor(0xFF2AA198.toInt()) }
         val wdp = 68; val hdp = 88
         val bmp = IconWidget.composeBitmap(ctx, icon, "", wdp, hdp)!!
         // The canvas is exactly the cell: no inflation.
-        org.junit.Assert.assertTrue("canvas ${bmp.width}x${bmp.height} must be the cell", Math.abs(bmp.height - hdp * d) <= 2 && Math.abs(bmp.width - wdp * d) <= 2)
+        org.junit.Assert.assertTrue("canvas ${bmp.width}x${bmp.height} must be the cell", Math.abs(bmp.height - hdp * ctx.resources.displayMetrics.density) <= 2 && Math.abs(bmp.width - wdp * ctx.resources.displayMetrics.density) <= 2)
         var y0 = bmp.height; var y1 = -1
         for (y in 0 until bmp.height) for (x in 0 until bmp.width step 3) if (Color.alpha(bmp.getPixel(x, y)) > 200) { if (y < y0) y0 = y; if (y > y1) y1 = y }
         val above = y0.toFloat(); val below = (bmp.height - (y1 + 1)).toFloat()
-        org.junit.Assert.assertTrue("icon sits too low: $above px above, $below px below", above <= below)
-        org.junit.Assert.assertTrue("icon top ${above}px is closer than 8dp to the cell top", above >= 8f * d - 1)
+        // The launcher cuts anything inside the cell's corner arcs: the icon starts below the top arc...
+        val r = IconWidget.widgetCornerRadiusPx(ctx)
+        org.junit.Assert.assertTrue("icon top ${above}px is inside the ${r}px corner clip", above >= r - 1)
+        // ...and the icon fits inside the cell (nothing overflows the bottom).
+        org.junit.Assert.assertTrue("icon bottom overflows the cell: $below px below", below >= -1)
     }
 }
