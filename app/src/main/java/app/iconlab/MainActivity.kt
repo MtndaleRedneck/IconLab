@@ -243,7 +243,7 @@ class MainActivity : ComponentActivity(), Actions {
         // The launcher's own dialog shows this instead of a blank cell.
         m.requestPinAppWidget(ComponentName(this, IconWidget::class.java), Bundle().apply { putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, preview) }, null)
         // This icon is done: the composer starts over - no picture, no name, nothing selected in the picker -
-        // whether he confirms the sheet or backs out of it (Ezzy 2026-12-08: "gone and dead"). Right away, not
+        // whether he confirms the sheet or backs out of it. Right away, not
         // on return: some launchers show their sheet as an overlay that never pauses this activity.
         ui = UiState(launcherIconDp = ui.launcherIconDp, version = ui.version, blurTick = ui.blurTick + 1,
             status = "Confirm on the launcher prompt. Remove it later like any widget.")
