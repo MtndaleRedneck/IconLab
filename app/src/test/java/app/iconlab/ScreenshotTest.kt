@@ -194,7 +194,7 @@ class ScreenshotTest {
     }
 
     // The picker row as the app draws it: five near-square tiles, the icon at about half the tile width. A tile
-    // shows selected only after he taps one (shapePicked); after a pin the composer resets and nothing is selected.
+    // shows selected only after one is tapped (shapePicked); after a pin the composer resets and nothing is selected.
     @Test fun pickerRow() = shot(UiState(image = art(), name = "Podcasts", shapePicked = true))
     @Test fun pickerRowEmpty() = shot(UiState(shape = IconShape.CIRCLE))
     @Test fun pickerSquare() = shot(UiState(image = art(), shape = IconShape.SQUARE, shapePicked = true))
