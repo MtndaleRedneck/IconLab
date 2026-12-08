@@ -37,7 +37,7 @@ import kotlin.math.roundToInt
 
 data class UiState(
     val image: Bitmap? = null,
-    val shape: IconShape = IconShape.SQUIRCLE,
+    val shape: IconShape = IconShape.PHONE,
     val zoom: Float = 1f,
     val name: String = "",
     val editingId: Int? = null,
@@ -76,14 +76,14 @@ interface Actions {
 // ---------- primitives ----------
 
 /** The image cut to the shape as one bitmap with an anti-aliased edge (alpha mask, DST_IN), drawn at exact pixel size. */
-fun shapedBitmap(src: Bitmap, shape: IconShape, zoom: Float, px: Int): Bitmap {
+fun shapedBitmap(res: android.content.res.Resources, src: Bitmap, shape: IconShape, zoom: Float, px: Int): Bitmap {
     val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
     val c = android.graphics.Canvas(out)
     val d = px * zoom
     val o = (px - d) / 2f
     val scaled = if (src.width > d * 2) IconWidget.downscale(src, Math.ceil(d.toDouble()).toInt()) else src
     c.drawBitmap(scaled, null, android.graphics.RectF(o, o, o + d, o + d), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG))
-    if (shape == IconShape.SQUIRCLE) systemCut(out)?.let { return it }
+    if (shape == IconShape.PHONE) systemCut(out, res)?.let { return it }
     val mask = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
     android.graphics.Canvas(mask).drawPath(maskPath(shape, 0f, 0f, px.toFloat()), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
     c.drawBitmap(mask, 0f, 0f, android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) })
@@ -93,10 +93,11 @@ fun shapedBitmap(src: Bitmap, shape: IconShape, zoom: Float, px: Int): Bitmap {
 @Composable
 fun IconArt(bmp: Bitmap?, shape: IconShape, zoom: Float, size: Dp, modifier: Modifier = Modifier, guides: Boolean = false) {
     // Shape cut once per size with an anti-aliased mask, so every edge is smooth. clipPath is not anti-aliased and gave jagged, hand-cut edges.
+    val res = androidx.compose.ui.platform.LocalContext.current.resources
     Spacer(modifier.size(size).drawWithCache {
         val s = this.size.minDimension
         val px = s.roundToInt().coerceAtLeast(1)
-        val cut = if (bmp != null) shapedBitmap(bmp, shape, zoom, px).asImageBitmap() else null
+        val cut = if (bmp != null) shapedBitmap(res, bmp, shape, zoom, px).asImageBitmap() else null
         val path = maskPath(shape, 0f, 0f, s).asComposePath()
         onDrawBehind {
             if (cut != null) drawImage(cut) else drawPath(path, C.Outline.copy(alpha = 0.7f))
@@ -170,10 +171,10 @@ fun PrimaryButton(text: String, enabled: Boolean, modifier: Modifier = Modifier,
     val scale by animateFloatAsState(if (pressed) 0.94f else 1f, tween(if (pressed) 90 else 120), label = "press")
     val shape = RoundedCornerShape(corner)
     Box(
-        modifier.heightIn(min = minHeight).graphicsLayer { scaleX = scale; scaleY = scale }
+        modifier.heightIn(min = minHeight).graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else 0.45f }
             .shadow(if (!enabled) 0.dp else if (pressed) 2.dp else 6.dp, shape)
             .clip(shape)
-            .background(if (enabled) Brush.verticalGradient(listOf(C.AccentTop, C.Accent)) else SolidColor(C.Raised))
+            .background(Brush.verticalGradient(listOf(C.AccentTop, C.Accent)))
             .clickable(interactionSource = src, indication = null, enabled = enabled) { tap(); onClick() },
         contentAlignment = Alignment.Center
     ) {
@@ -288,7 +289,7 @@ val CARD = RoundedCornerShape(20.dp)
 @Composable
 fun SectionCard(title: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null, topPad: Dp = 16.dp, bottomPad: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
     // Even top and bottom: a title row carries about 4dp of line slack above the glyphs, so titled cards take 12dp on top; bottomPad is trimmed where the last row carries its own slack.
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brush.verticalGradient(listOf(C.Raised, C.Surface))).padding(start = 16.dp, end = 16.dp, top = if (title.isNotEmpty()) 12.dp else topPad, bottom = bottomPad)) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brush.verticalGradient(listOf(C.Raised, C.Surface))).padding(start = 16.dp, end = 16.dp, top = if (title.isNotEmpty()) 12.dp else topPad, bottom = bottomPad)) {
         if (title.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = T.Heading.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), modifier = Modifier.weight(1f))
@@ -300,12 +301,12 @@ fun SectionCard(title: String, modifier: Modifier = Modifier, trailing: (@Compos
     }
 }
 
-/** The dark rounded-square tile BingeMote uses for back and gear: 40dp, corner 32/3 dp. */
+/** The shared header action tile: 48dp rounded square, corner 32/3 dp. */
 @Composable
 fun HeaderTile(label: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     val tap = rememberTap()
     Box(
-        Modifier.size(40.dp).clip(RoundedCornerShape((32f / 3f).dp)).background(C.HeaderBtn)
+        Modifier.size(48.dp).clip(RoundedCornerShape((32f / 3f).dp)).background(C.HeaderBtn)
             .semantics { contentDescription = label }
             .clickable(onClickLabel = label, role = Role.Button) { tap(); onClick() },
         contentAlignment = Alignment.Center
@@ -347,9 +348,10 @@ fun ImageCard(s: UiState, a: Actions, modifier: Modifier = Modifier) {
 @Composable
 fun ShapeCard(s: UiState, a: Actions) {
     val tap = rememberTap()
+    val phoneShape = remember { detectPhoneShape(androidx.compose.ui.platform.LocalContext.current.resources) }
     run {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            IconShape.values().forEach { sh ->
+            pickerEntries(phoneShape).forEach { (sh, label) ->
                 val on = sh == s.shape
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
@@ -359,7 +361,7 @@ fun ShapeCard(s: UiState, a: Actions) {
                 ) {
                     IconArt(s.image ?: s.editThumb, sh, 1f, s.launcherIconDp.dp)
                     Spacer(Modifier.height(10.dp))
-                    Text(sh.label, style = T.Caption.copy(fontSize = 11.sp, color = if (on) C.OnAccent else C.Muted), maxLines = 1)
+                    Text(label, style = T.Caption.copy(fontSize = 11.sp, color = if (on) C.OnAccent else C.Muted), maxLines = 1)
                 }
             }
         }
@@ -392,7 +394,7 @@ fun IconLabScreen(s: UiState, a: Actions, initialScroll: Int = 0) {
     Box(Modifier.fillMaxSize().background(C.Bg)) {
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).imePadding()
-                .padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 16.dp),
+                .padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {

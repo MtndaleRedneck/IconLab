@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity(), Actions {
             ui = ui.copy(
                 image = img ?: ui.image,
                 editThumb = thumb ?: ui.editThumb,
-                shape = runCatching { IconShape.valueOf(b.getString("shape", ui.shape.name)!!) }.getOrDefault(ui.shape),
+                shape = shapeBySavedName(b.getString("shape", savedNameOf(ui.shape))) ?: ui.shape,
                 zoom = b.getFloat("zoom", ui.zoom),
                 name = b.getString("name") ?: ui.name,
                 page = runCatching { Page.valueOf(b.getString("page", "MAIN")!!) }.getOrDefault(Page.MAIN),
@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity(), Actions {
         outState.putString("page", ui.page.name)
         outState.putString("feedback", ui.feedbackText)
         outState.putString("name", ui.name)
-        outState.putString("shape", ui.shape.name)
+        outState.putString("shape", savedNameOf(ui.shape))
         outState.putFloat("zoom", ui.zoom)
         outState.putInt("editingId", ui.editingId ?: -1)
     }
@@ -108,7 +108,7 @@ class MainActivity : ComponentActivity(), Actions {
             val f = IconWidget.file(this, wid)
             val sf = IconWidget.src(this, wid)
             val base = if (sf.exists()) BitmapFactory.decodeFile(sf.path) else if (f.exists()) BitmapFactory.decodeFile(f.path)?.let { IconWidget.trim(it) } else null
-            val sh = runCatching { IconShape.valueOf(prefs().getString("ws_$wid", "") ?: "") }.getOrDefault(ui.shape)
+            val sh = shapeBySavedName(prefs().getString("ws_$wid", "")) ?: ui.shape
             ui = ui.copy(editingId = wid, image = null, editThumb = base, shape = sh,
                 name = prefs().getString("wl_$wid", "").orEmpty(), status = null)
         } else if (i?.action == Intent.ACTION_MAIN && i.categories?.contains(Intent.CATEGORY_LAUNCHER) == true) {
@@ -207,7 +207,7 @@ class MainActivity : ComponentActivity(), Actions {
     }
 
     /** Shaped square (shape fills the bitmap): the same cut as the in-app preview, so the pinned icon matches it exactly. */
-    private fun shaped(px: Int, src: Bitmap = ui.image!!): Bitmap = shapedBitmap(src, ui.shape, ui.zoom, px)
+    private fun shaped(px: Int, src: Bitmap = ui.image!!): Bitmap = shapedBitmap(resources, src, ui.shape, ui.zoom, px)
 
     private fun save(bm: Bitmap, f: File) = FileOutputStream(f).use { bm.compress(Bitmap.CompressFormat.PNG, 100, it) }
     private fun thumbFile(id: String) = File(filesDir, "thumb_$id.png")
@@ -230,7 +230,7 @@ class MainActivity : ComponentActivity(), Actions {
         if (android.os.Build.VERSION.SDK_INT >= 35) try {
             m.setWidgetPreview(ComponentName(this, IconWidget::class.java), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, preview)
         } catch (e: Exception) { }
-        prefs().edit().putString("pending_label", ui.name).putString("pending_shape", ui.shape.name).apply()
+        prefs().edit().putString("pending_label", ui.name).putString("pending_shape", savedNameOf(ui.shape)).apply()
         // The launcher's own dialog shows this instead of a blank cell.
         m.requestPinAppWidget(ComponentName(this, IconWidget::class.java), Bundle().apply { putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, preview) }, null)
         ui = ui.copy(status = "Confirm on the launcher prompt. Remove it later like any widget.")
@@ -240,7 +240,7 @@ class MainActivity : ComponentActivity(), Actions {
         val base = ui.image ?: ui.editThumb
         if (base != null) save(shaped(1024, base), IconWidget.file(this, id))
         if (ui.image != null) save(IconWidget.downscale(ui.image!!, minOf(ui.image!!.width, 1536)), IconWidget.src(this, id))
-        prefs().edit().putString("ws_$id", ui.shape.name).apply()
+        prefs().edit().putString("ws_$id", savedNameOf(ui.shape)).apply()
         prefs().edit().putString("wl_$id", ui.name).apply()
         getSystemService(AppWidgetManager::class.java).updateAppWidget(id, IconWidget.views(this, id))
         ui = ui.copy(status = "Icon updated.", editThumb = base, image = null)

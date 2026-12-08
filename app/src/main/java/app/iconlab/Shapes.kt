@@ -6,12 +6,67 @@ import androidx.graphics.shapes.circle
 import androidx.graphics.shapes.toPath
 
 enum class IconShape(val label: String) {
-    SQUIRCLE("Squircle"), CIRCLE("Circle"), ROUNDED("Rounded"), SQUARE("Square"), TEARDROP("Teardrop")
+    // PHONE is the phone's own icon mask (see systemCut); its picker label is the live shape's name. SQUIRCLE is the
+    // embedded AOSP squircle, a fixed shape of its own (used as the substitute when the phone's mask duplicates a fixed option).
+    PHONE("Phone"), SQUIRCLE("Squircle"), CIRCLE("Circle"), ROUNDED("Rounded"), SQUARE("Square"), TEARDROP("Teardrop")
+}
+
+/** Saved-preference mapping: a saved "SQUIRCLE" from before PHONE existed meant the phone's mask. */
+fun shapeBySavedName(n: String?): IconShape? = when (n) {
+    "SQUIRCLE" -> IconShape.PHONE
+    "SQUIRCLE_FIXED" -> IconShape.SQUIRCLE
+    else -> runCatching { IconShape.valueOf(n ?: "") }.getOrNull()
+}
+fun savedNameOf(shape: IconShape): String = if (shape == IconShape.SQUIRCLE) "SQUIRCLE_FIXED" else shape.name
+
+/**
+ * The picker entries: the phone's own mask first (labeled with the live shape's name), then the fixed shapes. When the
+ * phone's mask duplicates a fixed shape, that box switches to the embedded AOSP squircle so two identical shapes never show.
+ */
+fun pickerEntries(phoneShape: IconShape): List<Pair<IconShape, String>> {
+    val fixed = listOf(IconShape.CIRCLE, IconShape.ROUNDED, IconShape.SQUARE, IconShape.TEARDROP)
+    return listOf(IconShape.PHONE to phoneShape.label) + fixed.map { f ->
+        if (f == phoneShape) IconShape.SQUIRCLE to IconShape.SQUIRCLE.label else f to f.label
+    }
+}
+
+/**
+ * The phone's live icon-mask shape: the system mask from AdaptiveIconDrawable, rasterized once and compared by pixel
+ * overlap against the shapes we carry. Defaults to SQUIRCLE where the system gives no mask (previews, tests).
+ */
+fun detectPhoneShape(res: android.content.res.Resources): IconShape {
+    val px = 112
+    val probe = runCatching {
+        val d = android.graphics.drawable.AdaptiveIconDrawable(
+            android.graphics.drawable.ColorDrawable(android.graphics.Color.WHITE),
+            android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
+        )
+        val b = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ALPHA_8)
+        d.setBounds(0, 0, px, px)
+        d.draw(android.graphics.Canvas(b))
+        b
+    }.getOrNull() ?: return IconShape.SQUIRCLE
+    val candidates = listOf(IconShape.SQUIRCLE, IconShape.CIRCLE, IconShape.ROUNDED, IconShape.SQUARE, IconShape.TEARDROP)
+    var best = IconShape.SQUIRCLE; var bestScore = -1.0
+    for (c in candidates) {
+        val m = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ALPHA_8)
+        android.graphics.Canvas(m).drawPath(maskPath(c, 0f, 0f, px.toFloat()), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+        var inter = 0L; var union = 0L
+        for (y in 0 until px) for (x in 0 until px) {
+            val a = (probe.getPixel(x, y) ushr 24) > 127
+            val b = (m.getPixel(x, y) ushr 24) > 127
+            if (a && b) inter++ ; if (a || b) union++
+        }
+        val score = if (union == 0L) 0.0 else inter.toDouble() / union
+        if (score > bestScore) { bestScore = score; best = c }
+    }
+    return best
 }
 
 /**
  * Android's own icon-shape outlines. Icon Lab draws no shape of its own and picks no radius:
- * - Squircle: the phone's own icon mask (see systemCut). The outline below is only the fallback where the phone gives none.
+ * - Phone: the phone's own icon mask (see systemCut); the embedded AOSP squircle below is only its fallback where the phone gives none.
+ * - Squircle: the embedded AOSP squircle, a fixed shape of its own and the substitute when the phone's mask duplicates a fixed option.
  * - Circle: the androidx.graphics.shapes circle preset.
  * - Square, Rounded, Teardrop (and the Squircle fallback): the config_icon_mask path data of the platform's own icon-shape
  *   overlays (IconShapeSquareOverlay, IconShapeRoundedRectOverlay, IconShapeTeardropOverlay, IconShapeSquircleOverlay in
@@ -43,13 +98,13 @@ fun maskPath(shape: IconShape, x: Float, y: Float, s: Float): Path {
  * is the Squircle (the phone's shape). Returns null where the system has no mask to give (previews, tests): the caller then
  * falls back to the path.
  */
-fun systemCut(img: android.graphics.Bitmap): android.graphics.Bitmap? = runCatching {
+fun systemCut(img: android.graphics.Bitmap, res: android.content.res.Resources): android.graphics.Bitmap? = runCatching {
     val px = img.width
     val layerPx = (px * 1.5f).toInt()                     // adaptive layers are 108 units; the mask shows the middle 72
     val layer = android.graphics.Bitmap.createBitmap(layerPx, layerPx, android.graphics.Bitmap.Config.ARGB_8888)
     android.graphics.Canvas(layer).drawBitmap(img, (layerPx - px) / 2f, (layerPx - px) / 2f, null)
     val d = android.graphics.drawable.AdaptiveIconDrawable(
-        android.graphics.drawable.BitmapDrawable(null, layer),
+        android.graphics.drawable.BitmapDrawable(res, layer),
         android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
     )
     val out = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)

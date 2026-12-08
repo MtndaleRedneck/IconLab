@@ -33,7 +33,7 @@ object C {
     val HeaderBtn = Color(0xFF232328) // back / gear tile, as in BingeMote
     val TrackGray = Color(0xFF4A4A52)
     val ThumbDark = Color(0xFF1B1B1E)
-    val Tile = Color(0xFF363640)      // raised tile top, one step above Raised
+    val Tile = Color(0xFF383842)      // raised tile top (RaisedTileTop), one step above Raised
 }
 
 val AppFont = FontFamily.Default  // system font, like the other apps
@@ -55,8 +55,8 @@ fun IconLabTheme(content: @Composable () -> Unit) {
     )
 }
 
-/** The shared swatches, same eight and same order as BingeMote's picker. */
+/** The shared swatches: the standard eight in the standard order (Sage first and default). BingeMote and Zephyr carry the orange variant. */
 val AccentSwatches: List<Pair<String, Color>> = listOf(
-    "Orange" to Color(0xFFF97C02), "Sage" to Color(0xFF6F9C7E), "Dusty blue" to Color(0xFF7BAFDB), "Gray-green" to Color(0xFF83A2A4),
+    "Sage" to Color(0xFF6F9C7E), "Burnt orange" to Color(0xFFCC5500), "Dusty blue" to Color(0xFF7BAFDB), "Gray-green" to Color(0xFF83A2A4),
     "Terracotta" to Color(0xFFB8735C), "Mauve" to Color(0xFFB3838F), "Indigo" to Color(0xFF8C8FC0), "Taupe" to Color(0xFFA89A8C),
 )
