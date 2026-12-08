@@ -2,7 +2,7 @@ package app.iconlab
 
 /** Opens a prefilled "new issue" page on this app's GitHub repo; the user reviews and submits in the browser. */
 const val REPO_ISSUES = "https://github.com/MtndaleRedneck/IconLab/issues"
-/** Private Google Form, like BingeMote's: the app opens it pre-filled; he reviews and submits in the browser. */
+/** Private Google Form, like BingeMote's: the app opens it pre-filled; the user reviews and submits in the browser. */
 const val BUG_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSeNBYwbuDMpOzpAWXSyF4NxIoZP3Dgg7kf-mlUak603wg3-Qg/viewform"
 private const val MAX_TEXT = 3000
 private const val MAX_ENCODED = 4500

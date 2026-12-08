@@ -41,7 +41,7 @@ import kotlin.math.roundToInt
 data class UiState(
     val image: Bitmap? = null,
     val shape: IconShape = IconShape.PHONE,
-    /** False until he taps a shape tile (and cleared when the composer resets after a pin): no tile shows selected. */
+    /** False until a shape tile is tapped (and cleared when the composer resets after a pin): no tile shows selected. */
     val shapePicked: Boolean = false,
     val zoom: Float = 1f,
     val name: String = "",
@@ -414,8 +414,8 @@ fun NameCard(s: UiState, a: Actions) {
     SectionCard("Name") {
         BasicTextField(
             value = s.name, onValueChange = a::setName, singleLine = true,
-            // Done = he is finished with the field: drop focus and close the keyboard, so the accent border and
-            // cursor go fully dead until he taps the field again. (Focus used to stay, keeping the field lit.)
+            // Done = the user is finished with the field: drop focus and close the keyboard, so the accent border
+            // and cursor go fully dead until the field is tapped again. (Focus used to stay, keeping the field lit.)
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { focus.clearFocus(); kb?.hide() }),
             textStyle = T.Body, cursorBrush = SolidColor(C.Accent),
