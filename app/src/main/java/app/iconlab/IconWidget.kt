@@ -68,7 +68,8 @@ class IconWidget : AppWidgetProvider() {
          */
         fun views(c: Context, id: Int): RemoteViews {
             val f = file(c, id)
-            val icon = if (f.exists()) BitmapFactory.decodeFile(f.path)?.let { trim(it) } else null
+            // Never trim() an already-cut bitmap: it shifts asymmetric shapes (Teardrop) and re-crops Square.
+            val icon = if (f.exists()) BitmapFactory.decodeFile(f.path) else null
             val opts = AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
             val v = compose(c, icon, prefs(c).getString("wl_$id", "").orEmpty(),
                 opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0), opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0))
@@ -79,13 +80,13 @@ class IconWidget : AppWidgetProvider() {
         }
 
         /** Whole-cell bitmap. Icon drawn at the size the launcher draws its own icons. */
-        fun compose(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int, extraDp: Int = 80, layoutRes: Int = R.layout.widget, scale: Float = 1f, fixedCanvasPx: Int = 0): RemoteViews {
+        fun compose(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int, extraDp: Int = 0, layoutRes: Int = R.layout.widget, scale: Float = 1f, fixedCanvasPx: Int = 0): RemoteViews {
             val v = RemoteViews(c.packageName, layoutRes)
             composeBitmap(c, icon, label, minWdp, minHdp, extraDp, scale, fixedCanvasPx)?.let { v.setImageViewBitmap(R.id.img, it) }
             return v
         }
 
-        fun composeBitmap(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int, extraDp: Int = 80, scale: Float = 1f, fixedCanvasPx: Int = 0, basePx: Int = launcherIconPx(c)): android.graphics.Bitmap? {
+        fun composeBitmap(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int, extraDp: Int = 0, scale: Float = 1f, fixedCanvasPx: Int = 0, basePx: Int = launcherIconPx(c)): android.graphics.Bitmap? {
             var result: android.graphics.Bitmap? = null
             val d = c.resources.displayMetrics.density
             val wdp = if (minWdp > 0) minWdp else 74
@@ -100,14 +101,16 @@ class IconWidget : AppWidgetProvider() {
                 out.density = android.graphics.Bitmap.DENSITY_NONE
                 val cv = android.graphics.Canvas(out)
                 // The icon never exceeds the cell the launcher gave the widget: it shrinks to fit instead of being cut at the sides.
-                val vis = (basePx * scale).toInt().let { v -> if (minWdp > 0 && fixedCanvasPx == 0) minOf(v, (minWdp * d).toInt() - 2) else v }.coerceAtLeast(8)
+                val vis = (basePx * scale).toInt().let { v -> if (minWdp > 0 && fixedCanvasPx == 0) minOf(v, (minWdp * d).toInt()) else v }.coerceAtLeast(8)
                 val ds = d * scale
                 val labelH = (14 * ds)
                 val block = vis + 2 * ds + labelH
-                val isCell = minWdp > 0 && extraDp > 0 && fixedCanvasPx == 0
-                val cellTop = if (isCell) ((ch - hdp * d) / 2f).coerceAtLeast(0f) else 0f
-                val slack = if (isCell) (hdp * d - block).coerceAtLeast(0f) else 0f
-                val top = Math.round(maxOf(((ch - block) / 2f).coerceAtLeast(0f), cellTop + slack)).toFloat()
+                val isCell = minWdp > 0 && fixedCanvasPx == 0
+                // The canvas is exactly the cell (no inflation, so nothing overflows into One UI's mandatory 1x1 widget corner clip).
+                // The icon+name block is centered in the cell like the launcher's own icons, but never closer than 8dp to the top edge,
+                // so the top corners of a Square icon stay clear of that clip.
+                val centered = (ch - block) / 2f
+                val top = Math.round(if (isCell) maxOf(centered, 8f * d) else maxOf(centered, 0f)).toFloat()
                 val left = Math.round((cw - vis) / 2f).toFloat()
                 val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
                 cv.drawBitmap(downscale(icon, vis), null, android.graphics.RectF(left, top, left + vis, top + vis), p)
@@ -125,7 +128,7 @@ class IconWidget : AppWidgetProvider() {
         }
 
         /** Largest side of the big (Samsung) add-to-home preview bitmap, enforced here for every screen size. */
-        const val MAX_BIG_PREVIEW_PX = 1500
+        const val MAX_BIG_PREVIEW_PX = 640
 
         /** Share of the preview's width the icon fills in Samsung's add-to-home dialog (was 28%, still too big). */
         const val PREVIEW_ICON_FRACTION = 0.17f

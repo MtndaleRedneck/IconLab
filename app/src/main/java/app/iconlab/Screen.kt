@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +20,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.composed
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
@@ -50,6 +53,8 @@ data class UiState(
     val version: String = "",
     val checking: Boolean = false,
     val updateResult: String? = null,
+    /** Bumped whenever the name field must lose focus and the keyboard must close (open, update, return to the app). */
+    val blurTick: Int = 0,
 )
 
 enum class Page { MAIN, SETTINGS, FEEDBACK }
@@ -113,6 +118,12 @@ fun IconArt(bmp: Bitmap?, shape: IconShape, zoom: Float, size: Dp, modifier: Mod
     })
 }
 
+/** Keyboard and D-pad focus: a 2dp #F5F5F7 outline ring around the control. */
+fun Modifier.focusRing(shape: androidx.compose.ui.graphics.Shape): Modifier = composed {
+    var focused by remember { mutableStateOf(false) }
+    this.onFocusChanged { focused = it.hasFocus || it.isFocused }.then(if (focused) Modifier.border(2.dp, C.Text, shape) else Modifier)
+}
+
 @Composable
 fun Label(text: String, modifier: Modifier = Modifier) = Text(text.uppercase(), style = T.Label, modifier = modifier)
 
@@ -128,7 +139,7 @@ fun TextAction(text: String, enabled: Boolean = true, color: Color = C.Accent, o
     val tap = rememberTap()
     Text(
         text, style = T.BodyStrong.copy(color = if (enabled) color else C.Muted, fontSize = 14.sp),
-        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled) { tap(); onClick() }.padding(horizontal = 12.dp, vertical = 8.dp)
+        modifier = Modifier.focusRing(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled) { tap(); onClick() }.padding(horizontal = 12.dp, vertical = 8.dp)
     )
 }
 
@@ -176,12 +187,13 @@ fun PrimaryButton(text: String, enabled: Boolean, modifier: Modifier = Modifier,
     Box(
         modifier.heightIn(min = minHeight).graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else 0.45f }
             .shadow(if (!enabled) 0.dp else if (pressed) 2.dp else 6.dp, shape)
+            .focusRing(shape)
             .clip(shape)
             .background(Brush.verticalGradient(listOf(C.AccentTop, C.Accent)))
             .clickable(interactionSource = src, indication = null, enabled = enabled) { tap(); onClick() },
         contentAlignment = Alignment.Center
     ) {
-        Text(text, style = T.Heading.copy(fontSize = fontSize, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = if (enabled) C.OnAccent else C.Muted))
+        Text(text, style = T.Heading.copy(fontSize = fontSize, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = C.OnAccent))
         if (pressed && enabled) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.15f)))
     }
 }
@@ -295,7 +307,7 @@ fun SectionCard(title: String, modifier: Modifier = Modifier, trailing: (@Compos
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brush.verticalGradient(listOf(C.Raised, C.Surface))).padding(start = 16.dp, end = 16.dp, top = if (title.isNotEmpty()) 12.dp else topPad, bottom = bottomPad)) {
         if (title.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = T.Heading.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), modifier = Modifier.weight(1f))
+                Text(title, style = T.Heading, modifier = Modifier.weight(1f))
                 if (trailing != null) trailing()
             }
             Spacer(Modifier.height(10.dp))
@@ -309,32 +321,50 @@ fun SectionCard(title: String, modifier: Modifier = Modifier, trailing: (@Compos
 fun HeaderTile(label: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     val tap = rememberTap()
     Box(
-        Modifier.size(48.dp).clip(RoundedCornerShape((32f / 3f).dp)).background(C.HeaderBtn)
+        Modifier.size(48.dp).focusRing(RoundedCornerShape((32f / 3f).dp)).clip(RoundedCornerShape((32f / 3f).dp)).background(C.HeaderBtn)
             .semantics { contentDescription = label }
             .clickable(onClickLabel = label, role = Role.Button) { tap(); onClick() },
         contentAlignment = Alignment.Center
     ) { content() }
 }
 
+/**
+ * The one top bar on every screen (BingeMote's rule: 12dp above, 48dp row, 8dp below, 8dp after the leading icon, same position on every screen). Home shows the app
+ * icon, sub-screens a back tile; the action tile (Settings) is optional.
+ */
+@Composable
+fun TopBar(title: String, leading: @Composable () -> Unit, trailing: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+        leading()
+        Spacer(Modifier.width(8.dp))
+        Text(title, style = T.Heading.copy(fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), modifier = Modifier.weight(1f))
+        if (trailing != null) trailing()
+    }
+}
+
+/** The picture area never takes more than a third of the screen height. */
+@Composable
+fun pictureHeight(): Dp = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp / 3f).dp.coerceAtLeast(120.dp)
+
 @Composable
 fun ImageCard(s: UiState, a: Actions, modifier: Modifier = Modifier) {
     val tap = rememberTap()
     SectionCard("Your image", modifier, trailing = { if (s.image != null || s.editingId != null) Box(Modifier.offset(x = 12.dp)) { TextAction("Change") { a.pick() } } }) {
         Box(
-            Modifier.fillMaxWidth().weight(1f).heightIn(min = 120.dp).clip(RoundedCornerShape(18.dp)).background(C.Bg)
+            Modifier.fillMaxWidth().height(pictureHeight()).focusRing(RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(C.Bg)
                 .clickable { tap(); a.pick() },
             contentAlignment = Alignment.Center
         ) {
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                val iconSize = minOf(maxHeight * 0.64f, maxWidth * 0.6f)
+                val iconSize = minOf(maxHeight * 0.76f, maxWidth * 0.6f)
                 if (s.image != null || s.editThumb != null) {
                     IconArt(s.image ?: s.editThumb, s.shape, 1f, iconSize, guides = s.guides)
                 } else {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(iconSize * 0.62f).dashedBorder(22.dp, C.Muted.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(iconSize * 0.5f).dashedBorder(22.dp, C.Muted.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
                             GlyphIcon(Glyph.IMAGE, C.Muted, 28.dp)
                         }
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(12.dp))
                         Text("Choose an image", style = T.BodyStrong)
                         Spacer(Modifier.height(2.dp))
                         Text("or share one to Icon Lab from any app", style = T.Caption, textAlign = TextAlign.Center)
@@ -352,21 +382,22 @@ fun ImageCard(s: UiState, a: Actions, modifier: Modifier = Modifier) {
 fun ShapeCard(s: UiState, a: Actions) {
     val tap = rememberTap()
     val pickerRes = androidx.compose.ui.platform.LocalContext.current.resources
-    val phoneShape = remember { detectPhoneShape(pickerRes) }
-    run {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            pickerEntries(phoneShape).forEach { (sh, label) ->
-                val on = sh == s.shape
-                Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                        .background(Brush.verticalGradient(if (on) listOf(C.AccentTop, C.Accent) else listOf(C.Tile, C.Raised)))
-                        .clickable { tap(); a.setShape(sh) }.padding(vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    IconArt(s.image ?: s.editThumb, sh, 1f, s.launcherIconDp.dp)
-                    Spacer(Modifier.height(10.dp))
-                    Text(label, style = T.Caption.copy(fontSize = 11.sp, color = if (on) C.OnAccent else C.Muted), maxLines = 1)
+    val phoneShape = remember(pickerRes) { detectPhoneShape(pickerRes) }
+    // Near-square tiles with the icon at about half the tile width, so a shape never touches the tile edge.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        pickerEntries(phoneShape).forEach { (sh, label) ->
+            val on = sh == s.shape
+            Column(
+                Modifier.weight(1f).aspectRatio(0.86f).focusRing(RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp))
+                    .background(Brush.verticalGradient(if (on) listOf(C.AccentTop, C.Accent) else listOf(C.Tile, C.Raised)))
+                    .clickable { tap(); a.setShape(sh) },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+            ) {
+                BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    IconArt(s.image ?: s.editThumb, sh, 1f, maxWidth * 0.5f)
                 }
+                Spacer(Modifier.height(6.dp))
+                Text(label, style = T.Caption.copy(fontSize = 12.sp, color = if (on) C.OnAccent else C.Muted), maxLines = 1)
             }
         }
     }
@@ -374,13 +405,17 @@ fun ShapeCard(s: UiState, a: Actions) {
 
 @Composable
 fun NameCard(s: UiState, a: Actions) {
+    val src = remember { MutableInteractionSource() }
+    val focused by src.collectIsFocusedAsState()
     SectionCard("Name") {
         BasicTextField(
             value = s.name, onValueChange = a::setName, singleLine = true,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words),
             textStyle = T.Body, cursorBrush = SolidColor(C.Accent),
+            interactionSource = src,
             decorationBox = { inner ->
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.Raised).padding(horizontal = 16.dp, vertical = 14.dp)) {
+                val nameShape = RoundedCornerShape(14.dp)
+                Box(Modifier.fillMaxWidth().clip(nameShape).background(C.Raised).border(1.dp, if (focused) C.Accent else C.TrackGray, nameShape).padding(horizontal = 16.dp, vertical = 14.dp)) {
                     if (s.name.isEmpty()) Text("No name", style = T.Body.copy(color = C.Muted))
                     inner()
                 }
@@ -393,23 +428,27 @@ fun NameCard(s: UiState, a: Actions) {
 
 @Composable
 fun IconLabScreen(s: UiState, a: Actions, initialScroll: Int = 0) {
-    if (s.page == Page.SETTINGS) { SettingsScreen(s, a); return }
+    val settingsScroll = rememberScrollState()   // kept across Settings -> Feedback -> back
+    if (s.page == Page.SETTINGS) { SettingsScreen(s, a, settingsScroll); return }
     if (s.page == Page.FEEDBACK) { FeedbackScreen(s, a); return }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    // The name field never opens the keyboard by itself: on every open, update and return, drop focus and close it.
+    LaunchedEffect(s.blurTick) { focus.clearFocus(true); kb?.hide() }
     Box(Modifier.fillMaxSize().background(C.Bg)) {
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).imePadding()
-                .padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 16.dp).padding(bottom = 16.dp)
         ) {
-            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(34.dp)
-                Spacer(Modifier.width(10.dp))
-                Text("Icon Lab", style = T.Heading.copy(fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), modifier = Modifier.weight(1f))
+            TopBar("Icon Lab", leading = { AppIcon(34.dp) }) {
                 HeaderTile("Settings", a::openSettings) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Settings, contentDescription = null, tint = C.Accent) }
             }
-            ImageCard(s, a, Modifier.weight(1f))
-            NameCard(s, a)
-            PrimaryButton(if (s.editingId != null) "Update icon" else "Add to home screen", s.image != null || s.editingId != null, Modifier.fillMaxWidth()) { a.submit() }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                ImageCard(s, a)
+                NameCard(s, a)
+                Spacer(Modifier.weight(1f))
+                PrimaryButton(if (s.editingId != null) "Update icon" else "Add to home screen", s.image != null || s.editingId != null, Modifier.fillMaxWidth()) { a.submit() }
+            }
         }
         if (s.status != null) {
             LaunchedEffect(s.status) { kotlinx.coroutines.delay(4500); a.dismissStatus() }

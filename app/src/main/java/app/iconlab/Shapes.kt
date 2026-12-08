@@ -1,9 +1,6 @@
 package app.iconlab
 
 import android.graphics.Path
-import androidx.graphics.shapes.RoundedPolygon
-import androidx.graphics.shapes.circle
-import androidx.graphics.shapes.toPath
 
 enum class IconShape(val label: String) {
     // PHONE is the phone's own icon mask (see systemCut); its picker label is the live shape's name. SQUIRCLE is the
@@ -46,8 +43,15 @@ fun detectPhoneShape(res: android.content.res.Resources): IconShape {
         d.draw(android.graphics.Canvas(b))
         b
     }.getOrNull() ?: return IconShape.SQUIRCLE
-    val candidates = listOf(IconShape.SQUIRCLE, IconShape.CIRCLE, IconShape.ROUNDED, IconShape.SQUARE, IconShape.TEARDROP)
-    var best = IconShape.SQUIRCLE; var bestScore = -1.0
+    var covered = 0
+    for (y in 0 until px) for (x in 0 until px) if ((probe.getPixel(x, y) ushr 24) > 127) covered++
+    if (covered < px * px * 3 / 10) return IconShape.SQUIRCLE   // no real mask (previews, tests)
+    // Samsung and AOSP squircles fill the diagonal corner point (87.5%, 12.5%) that a circle leaves empty, so that one test
+    // keeps a squircle from ever being read as a circle (and the other way round), then overlap picks among what is left.
+    fun at(x: Int, y: Int): Boolean { var n = 0; for (dy in -1..1) for (dx in -1..1) if ((probe.getPixel(x + dx, y + dy) ushr 24) > 127) n++; return n >= 5 }
+    val cornerFilled = at((px * 0.875f).toInt(), (px * 0.125f).toInt()) && at((px * 0.125f).toInt(), (px * 0.875f).toInt())
+    val candidates = if (cornerFilled) listOf(IconShape.SQUIRCLE, IconShape.ROUNDED, IconShape.SQUARE) else listOf(IconShape.CIRCLE, IconShape.TEARDROP)
+    var best = candidates.first(); var bestScore = -1.0
     for (c in candidates) {
         val m = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ALPHA_8)
         android.graphics.Canvas(m).drawPath(maskPath(c, 0f, 0f, px.toFloat()), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
@@ -67,7 +71,7 @@ fun detectPhoneShape(res: android.content.res.Resources): IconShape {
  * Android's own icon-shape outlines. Icon Lab draws no shape of its own and picks no radius:
  * - Phone: the phone's own icon mask (see systemCut); the embedded AOSP squircle below is only its fallback where the phone gives none.
  * - Squircle: the embedded AOSP squircle, a fixed shape of its own and the substitute when the phone's mask duplicates a fixed option.
- * - Circle: the androidx.graphics.shapes circle preset.
+ * - Circle: Android's native circle (Path.addCircle).
  * - Square, Rounded, Teardrop (and the Squircle fallback): the config_icon_mask path data of the platform's own icon-shape
  *   overlays (IconShapeSquareOverlay, IconShapeRoundedRectOverlay, IconShapeTeardropOverlay, IconShapeSquircleOverlay in
  *   platform/frameworks/base, packages/overlays), read with the platform's path parser. Same 0..100 grid Android uses.
@@ -75,13 +79,11 @@ fun detectPhoneShape(res: android.content.res.Resources): IconShape {
 private const val AOSP_SQUIRCLE = "M50,0 C10,0 0,10 0,50 0,90 10,100 50,100 90,100 100,90 100,50 100,10 90,0 50,0 Z"
 private const val AOSP_ROUNDED_RECT = "M50,0L88,0 C94.4,0 100,5.4 100 12 L100,88 C100,94.6 94.6 100 88 100 L12,100 C5.4,100 0,94.6 0,88 L0 12 C0 5.4 5.4 0 12 0 L50,0 Z"
 private const val AOSP_TEARDROP = "M50,0 C77.6,0 100,22.4 100,50 L100,88 C100,94.6 94.6,100 88,100 L50,100 C22.4 100 0 77.6 0 50C0 22.4 22.4 0 50 0 Z"
-private const val AOSP_SQUARE = "M50,0L100,0 100,100 0,100 0,0z"
+private const val AOSP_SQUARE = "M50,0L100,0 100,100 0,100 0,0z"   // IconShapeSquareOverlay, android-11.0.0_r1
 
 fun maskPath(shape: IconShape, x: Float, y: Float, s: Float): Path {
-    if (shape == IconShape.CIRCLE) {
-        val circle = RoundedPolygon.circle(radius = 0.5f, centerX = 0.5f, centerY = 0.5f)
-        return circle.toPath().also { it.transform(android.graphics.Matrix().apply { setScale(s, s); postTranslate(x, y) }) }
-    }
+    // Circle is Android's native circle (Path.addCircle), as Tab's instructions settle; the AOSP overlays have no circle file.
+    if (shape == IconShape.CIRCLE) return Path().also { it.addCircle(s / 2f + x, s / 2f + y, s / 2f, Path.Direction.CW) }
     val data = when (shape) {
         IconShape.ROUNDED -> AOSP_ROUNDED_RECT
         IconShape.TEARDROP -> AOSP_TEARDROP

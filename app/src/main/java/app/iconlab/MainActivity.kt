@@ -32,7 +32,12 @@ class MainActivity : ComponentActivity(), Actions {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        enableEdgeToEdge()
+        // Status bar and navigation bar match Bg (#1B1B1E) with light icons, no scrim.
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.dark(0xFF1B1B1E.toInt()),
+            navigationBarStyle = androidx.activity.SystemBarStyle.dark(0xFF1B1B1E.toInt())
+        )
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         ui = ui.copy(name = "", launcherIconDp = visiblePx() / resources.displayMetrics.density, version = Updater.currentVersion(this))
         Feel.vibrate = getSharedPreferences("ui", MODE_PRIVATE).getBoolean("vibrate", true)
         getSharedPreferences("ui", MODE_PRIVATE).getInt("accent", 0).takeIf { it != 0 }?.let { C.picked = androidx.compose.ui.graphics.Color(it) }
@@ -98,6 +103,7 @@ class MainActivity : ComponentActivity(), Actions {
         if (leftApp && ui.editingId == null) ui = ui.copy(name = "")
         leftApp = false
         picking = false
+        ui = ui.copy(blurTick = ui.blurTick + 1)
     }
 
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); handle(i) }
@@ -107,10 +113,10 @@ class MainActivity : ComponentActivity(), Actions {
         if (wid > 0) {
             val f = IconWidget.file(this, wid)
             val sf = IconWidget.src(this, wid)
-            val base = if (sf.exists()) BitmapFactory.decodeFile(sf.path) else if (f.exists()) BitmapFactory.decodeFile(f.path)?.let { IconWidget.trim(it) } else null
+            val base = if (sf.exists()) BitmapFactory.decodeFile(sf.path) else if (f.exists()) BitmapFactory.decodeFile(f.path) else null
             val sh = shapeBySavedName(prefs().getString("ws_$wid", "")) ?: ui.shape
             ui = ui.copy(editingId = wid, image = null, editThumb = base, shape = sh,
-                name = prefs().getString("wl_$wid", "").orEmpty(), status = null)
+                name = prefs().getString("wl_$wid", "").orEmpty(), status = null, blurTick = ui.blurTick + 1)
         } else if (i?.action == Intent.ACTION_MAIN && i.categories?.contains(Intent.CATEGORY_LAUNCHER) == true) {
             ui = ui.copy(editingId = null, editThumb = null)
         }
@@ -243,6 +249,6 @@ class MainActivity : ComponentActivity(), Actions {
         prefs().edit().putString("ws_$id", savedNameOf(ui.shape)).apply()
         prefs().edit().putString("wl_$id", ui.name).apply()
         getSystemService(AppWidgetManager::class.java).updateAppWidget(id, IconWidget.views(this, id))
-        ui = ui.copy(status = "Icon updated.", editThumb = base, image = null)
+        ui = ui.copy(status = "Icon updated.", editThumb = base, image = null, blurTick = ui.blurTick + 1)
     }
 }
