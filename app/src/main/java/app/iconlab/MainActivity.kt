@@ -199,17 +199,6 @@ class MainActivity : ComponentActivity(), Actions {
         } catch (e: Exception) { android.util.Log.w("IconLab", "load failed", e); ui = ui.copy(status = "Could not open that image.") }
     }
 
-    /** Anti-aliased mask: clipPath edges are jagged, so cut the shape with an AA alpha mask. */
-    private fun applyMask(img: Bitmap, path: Path): Bitmap {
-        val mask = Bitmap.createBitmap(img.width, img.height, Bitmap.Config.ARGB_8888)
-        Canvas(mask).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        val out = Bitmap.createBitmap(img.width, img.height, Bitmap.Config.ARGB_8888)
-        val c = Canvas(out)
-        c.drawBitmap(img, 0f, 0f, null)
-        c.drawBitmap(mask, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
-        return out
-    }
-
     private fun drawFit(c: Canvas, bm: Bitmap, box: Float, offX: Float, offY: Float) {
         val d = box * ui.zoom
         val o = (box - d) / 2f
@@ -217,14 +206,8 @@ class MainActivity : ComponentActivity(), Actions {
         c.drawBitmap(bm, null, RectF(offX + o, offY + o, offX + o + d, offY + o + d), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     }
 
-    /** Shaped square (shape fills the bitmap): used for widgets and thumbnails. */
-    private fun shaped(px: Int, src: Bitmap = ui.image!!): Bitmap {
-        val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-        drawFit(Canvas(out), src, px.toFloat(), 0f, 0f)
-        // Squircle is the phone's own shape: Android cuts it itself.
-        if (ui.shape == IconShape.SQUIRCLE) systemCut(out)?.let { return it }
-        return applyMask(out, maskPath(ui.shape, 0f, 0f, px.toFloat()))
-    }
+    /** Shaped square (shape fills the bitmap): the same cut as the in-app preview, so the pinned icon matches it exactly. */
+    private fun shaped(px: Int, src: Bitmap = ui.image!!): Bitmap = shapedBitmap(src, ui.shape, ui.zoom, px)
 
     private fun save(bm: Bitmap, f: File) = FileOutputStream(f).use { bm.compress(Bitmap.CompressFormat.PNG, 100, it) }
     private fun thumbFile(id: String) = File(filesDir, "thumb_$id.png")
