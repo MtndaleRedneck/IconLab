@@ -140,12 +140,12 @@ class IconWidget : AppWidgetProvider() {
         }
 
         /**
-         * Whole-cell bitmap. One UI rounds the corners of every 1x1 widget cell: the launcher itself cuts whatever
-         * sits inside the corner arcs (this is why a Square pinned at the top edge came out with rounded top
-         * corners and a square bottom - the label band keeps the icon's bottom corners out of the bottom arcs).
-         * Every icon, all shapes and every pin, starts below the top arc, and the icon shrinks until all four of
-         * its corners are clear of every arc: a Square keeps four square corners and all shapes sit at the same
-         * height, at the cost of drawing a little smaller on launchers with a deep clip.
+         * Whole-cell bitmap. The icon draws at the measured stock launcher size with the icon+label block centered,
+         * so a pin matches every other icon on the home screen in size and position. One UI rounds the corners of
+         * every 1x1 widget cell: the launcher itself cuts whatever sits outside the corner arcs. cornersClear() is
+         * the guard - it checks the actual corner points against the arcs, so at stock size nothing is shaved on a
+         * normal cell, and on a tighter cell only the minimum pixels go. (The old fixed drop below the top arc made
+         * every icon smaller and lower than stock, which is exactly what he measured and rejected.)
          */
         fun composeBitmap(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int, basePx: Int = launcherIconPx(c)): android.graphics.Bitmap? {
             if (icon == null) return null
@@ -160,7 +160,7 @@ class IconWidget : AppWidgetProvider() {
             val labelH = if (label.isBlank()) 0f else 14 * d
             var vis = minOf(basePx, (wdp * d).toInt()).coerceAtLeast(8)
             var block = vis + gap + labelH
-            var top = Math.round(maxOf((ch - block) / 2f, r)).toFloat()
+            var top = Math.round((ch - block) / 2f).toFloat()
             var left = Math.round((cw - vis) / 2f).toFloat()
             fun cornersClear(): Boolean {
                 if (r <= 0f) return true
@@ -172,12 +172,12 @@ class IconWidget : AppWidgetProvider() {
                 }
                 return true
             }
-            // Shrink until the block fits the cell under the top arc with every icon corner clear of every arc.
+            // Shrink only as much as the cell truly demands: the block fits and every icon corner clears the arcs.
             var guard = 0
-            while ((top + block > ch || !cornersClear()) && vis > 24 && guard++ < 200) {
+            while ((top < 0f || top + block > ch || !cornersClear()) && vis > 24 && guard++ < 200) {
                 vis -= 2
                 block = vis + gap + labelH
-                top = Math.round(maxOf((ch - block) / 2f, r)).toFloat()
+                top = Math.round((ch - block) / 2f).toFloat()
                 left = Math.round((cw - vis) / 2f).toFloat()
             }
             val out = android.graphics.Bitmap.createBitmap(cw, ch, android.graphics.Bitmap.Config.ARGB_8888)

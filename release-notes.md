@@ -1,3 +1,9 @@
+## Icon Lab 1.2.4
+
+- Every pinned icon, in every shape, is the exact same size and sits in the exact same spot as the other icons on your home screen.
+- Your phone's own shape fills edge to edge: the picture is no longer shrunk inside it.
+- The keyboard's Done key closes the keyboard and puts the name field to rest until you tap it again. Picking a shape also finishes the name.
+
 ## Icon Lab 1.2.3
 
 - Add to Home screen shows your picture in its prompt, small and sharp, instead of a giant blank box.

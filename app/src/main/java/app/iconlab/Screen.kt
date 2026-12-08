@@ -409,10 +409,15 @@ fun ShapeCard(s: UiState, a: Actions) {
 fun NameCard(s: UiState, a: Actions) {
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     SectionCard("Name") {
         BasicTextField(
             value = s.name, onValueChange = a::setName, singleLine = true,
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words),
+            // Done = he is finished with the field: drop focus and close the keyboard, so the accent border and
+            // cursor go fully dead until he taps the field again. (Focus used to stay, keeping the field lit.)
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { focus.clearFocus(); kb?.hide() }),
             textStyle = T.Body, cursorBrush = SolidColor(C.Accent),
             interactionSource = src,
             decorationBox = { inner ->
@@ -437,7 +442,8 @@ fun IconLabScreen(s: UiState, a: Actions, initialScroll: Int = 0) {
     val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     // The name field never opens the keyboard by itself: on every open, update and return, drop focus and close it.
     LaunchedEffect(s.blurTick) { focus.clearFocus(true); kb?.hide() }
-    Box(Modifier.fillMaxSize().background(C.Bg)) {
+    // A tap anywhere outside a control also finishes the field (taps on real controls are consumed by them).
+    Box(Modifier.fillMaxSize().background(C.Bg).pointerInput(Unit) { detectTapGestures(onTap = { focus.clearFocus(); kb?.hide() }) }) {
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).imePadding()
                 .padding(horizontal = 16.dp).padding(bottom = 16.dp)
