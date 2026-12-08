@@ -89,7 +89,7 @@ class HomeScreenPinTest {
         // UiAutomator can only see the host container (content description = the provider
         // label "Icon Lab"). Swipe through the home pages and measure every pinned widget
         // where the launcher dropped it, anchoring each measurement to the widget's own bounds.
-        val ourWidths = mutableListOf<Int>()
+        val widthsByLabel = mutableMapOf<String, Int>()
         val measured = mutableSetOf<String>()
         for (swipe in 0..5) {
             val widgets = device.findObjects(By.descContains("Icon Lab"))
@@ -108,7 +108,7 @@ class HomeScreenPinTest {
                             if (label in measured) continue
                             val bb = colorBBox(px, bmp.width, bmp.height, color, region) ?: continue
                             measured += label
-                            ourWidths += bb[2] - bb[0] + 1
+                            widthsByLabel[label] = bb[2] - bb[0] + 1
                             report.append("$label: ${bb[2]-bb[0]+1}x${bb[3]-bb[1]+1}px, center x=${(bb[0]+bb[2])/2}\n")
                             crop(bmp, bb, File(outDir, "pin-${shape.name}.png"))
                         }
@@ -159,12 +159,12 @@ class HomeScreenPinTest {
         File(outDir, "measurements.txt").writeText(report.toString())
         println("TestLabPin: report follows\n$report")
 
-        assertTrue("no pinned shapes measured on the home screen", ourWidths.isNotEmpty())
+        val unmeasured = pins.map { it.third }.filter { it !in measured }
+        assertTrue("shapes not measured on the home screen: $unmeasured", unmeasured.isEmpty())
         assertTrue("no stock launcher icons measured for comparison", stockWidths.isNotEmpty())
         val stockMedian = stockWidths.sorted()[stockWidths.size / 2]
-        for ((i, triple) in pins.withIndex()) {
-            if (i >= ourWidths.size) break
-            val w = ourWidths[i]
+        for (triple in pins) {
+            val w = widthsByLabel.getValue(triple.third)
             val tol = maxOf(3, (stockMedian * 0.05f).toInt())
             assertTrue(
                 "${triple.third} is ${w}px but stock icons are ~${stockMedian}px (tol $tol)",
