@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ launchers round the corners of every widget unless the widget opts out: a view with id android:id/background
+     that clips to its outline, where the outline is a plain rectangle, tells the host to leave the corners alone. The pin
+     is the icon itself, so a Square or Rounded icon must keep its own top corners. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
-    <ImageView android:id="@+id/img" android:layout_width="match_parent" android:layout_height="match_parent"
-        android:scaleType="center" android:contentDescription="@null"/>
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_plain_rect" android:clipToOutline="true">
+    <FrameLayout android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:background="@drawable/widget_plain_rect" android:clipToOutline="true">
+        <ImageView android:id="@+id/img" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:scaleType="center" android:contentDescription="@null"/>
+    </FrameLayout>
 </FrameLayout>
