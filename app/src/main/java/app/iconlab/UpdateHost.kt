@@ -94,7 +94,7 @@ fun UpdateHost() {
         updateUi = UpdateUi.Offer(info)
     }
 
-    // A manual ask always shows the offer, even for a version skipped before.
+    // A manual ask always shows the offer.
     LaunchedEffect(ManualUpdate.offer) {
         ManualUpdate.offer?.let { updateUi = UpdateUi.Offer(it); ManualUpdate.offer = null }
     }
