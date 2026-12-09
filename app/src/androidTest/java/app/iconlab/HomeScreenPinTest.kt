@@ -52,6 +52,12 @@ class HomeScreenPinTest {
 
         device.pressHome()
         Thread.sleep(1500)
+        // His phone runs a 5 column x 6 row home grid. Try to switch One UI Home to it through its own settings and log what happened
+        // (window dumps in the evidence dir); the run goes on with whatever grid results.
+        val gridLog = trySetGrid5x6(device, outDir)
+        report.append("grid: $gridLog\n")
+        device.pressHome()
+        Thread.sleep(1500)
 
         for ((shape, color, label) in pins) {
             var claimed = false
@@ -223,6 +229,29 @@ class HomeScreenPinTest {
         File(outDir, "measurements.txt").writeText(report.toString())
         println("TestLabPin: report follows\n$report")
         assertTrue("pin gate failures (all shapes):\n" + failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    private fun dump(device: UiDevice, outDir: File, name: String) {
+        runCatching { FileOutputStream(File(outDir, "ui-$name.xml")).use { device.dumpWindowHierarchy(it) } }
+        runCatching { device.takeScreenshot(File(outDir, "ui-$name.png")) }
+    }
+
+    private fun trySetGrid5x6(device: UiDevice, outDir: File): String {
+        return try {
+            device.pressHome(); Thread.sleep(1000)
+            // Long press on an empty spot of the home screen opens the One UI edit menu.
+            device.swipe(device.displayWidth / 2, (device.displayHeight * 0.52f).toInt(), device.displayWidth / 2, (device.displayHeight * 0.52f).toInt(), 220)
+            Thread.sleep(1500); dump(device, outDir, "grid1-editmenu")
+            val settings = device.findObject(By.text("Settings")) ?: return "no Settings entry in the edit menu"
+            settings.click(); Thread.sleep(2000); dump(device, outDir, "grid2-homesettings")
+            val grid = device.findObject(By.textContains("Home screen grid")) ?: return "no Home screen grid entry"
+            grid.click(); Thread.sleep(2000); dump(device, outDir, "grid3-gridpicker")
+            val five = device.findObject(By.text("5x6")) ?: device.findObject(By.textContains("5x6")) ?: return "no 5x6 option"
+            five.click(); Thread.sleep(1000)
+            val apply = device.findObject(By.text("Apply")) ?: device.findObject(By.text("Done")) ?: device.findObject(By.text("Save"))
+            apply?.click(); Thread.sleep(3000); dump(device, outDir, "grid4-applied")
+            "5x6 requested (apply=${apply != null})"
+        } catch (e: Throwable) { "grid change failed: ${e.javaClass.simpleName} ${e.message}" }
     }
 
     private fun confirmPinSheet(device: UiDevice) {
