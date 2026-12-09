@@ -152,7 +152,7 @@ class IconWidget : AppWidgetProvider() {
             // 190px, stock icon 171px = 0.9 * host width). Sizing the icon to 90% of the cell bitmap
             // makes the launcher's own fit land it at exactly stock size. Stock launchers (AOSP,
             // Pixel) place the cell bitmap 1:1, so keep the measured stock pixel size there.
-            val vis = minOf(if (oneUiHome(c)) (cw * 0.90f).toInt() else basePx, cw, ch).coerceAtLeast(8)
+            val vis = minOf(if (oneUiHome(c)) (cw * 0.945f).toInt() else basePx, cw, ch).coerceAtLeast(8)
             // The label yields. On a short cell (some launchers give a 1x1 widget ~60dp of height) the old
             // "shrink the whole block to fit" loop cut the icon ~21-23% below stock to keep the label - the exact
             // defect the real-device gate measures. Now the label allowance shrinks first and the label drops
@@ -163,7 +163,8 @@ class IconWidget : AppWidgetProvider() {
                 if (labelH < fullLabelH) labelH = 0f
             }
             val block = vis + if (labelH > 0f) gap + labelH else 0f
-            val top = Math.round(((ch - block) / 2f).coerceAtLeast(0f)).toFloat()
+            // Stock icons sit a little above the centre of their cell (measured against the neighbours on a real home screen).
+            val top = Math.round(((ch - block) / 2f - vis * 0.045f).coerceAtLeast(0f)).toFloat()
             val left = Math.round((cw - vis) / 2f).toFloat()
             val out = android.graphics.Bitmap.createBitmap(cw, ch, android.graphics.Bitmap.Config.ARGB_8888)
             // No density: the host must not rescale these pixels.

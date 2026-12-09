@@ -1,3 +1,8 @@
+## Icon Lab 1.2.5
+
+- Your phone's own shape (Squircle) now shows the whole picture, framed the same as in the preview, instead of zooming in on the middle.
+- Pinned icons are a little larger and sit higher in their cell, level with the other icons on your home screen, in every shape.
+
 ## Icon Lab 1.2.4
 
 - Pinned icons, in every shape, draw at the same size as the other icons on your home screen, centered in their cell.
