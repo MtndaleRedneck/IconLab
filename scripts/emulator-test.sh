@@ -250,4 +250,11 @@ sys.exit(0 if changed > 50 else 3)
 PY
 [ $? -eq 0 ] || fail "pinned widget did not change after Circle + Update icon"
 if adb logcat -d | grep -q 'FATAL EXCEPTION'; then fail "crash during the run"; fi
+echo "== 9. all-shapes pin run (instrumented; evidence for the real-phone comparison) =="
+adb install -r -t app/build/outputs/apk/debug/app-debug.apk >/dev/null || true
+adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null || true
+adb shell am instrument -w -e class app.iconlab.HomeScreenPinTest app.iconlab.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/pinrun-instrument.txt" 2>&1 || true
+tail -5 "$OUT/pinrun-instrument.txt" || true
+adb pull /sdcard/Android/data/app.iconlab/files/testlab "$OUT/pinrun" >/dev/null 2>&1 || true
+cat "$OUT/pinrun/measurements.txt" 2>/dev/null || true
 echo "emulator test OK"
