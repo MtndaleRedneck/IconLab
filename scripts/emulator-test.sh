@@ -112,9 +112,10 @@ for SH in Squircle Circle Rounded Square Teardrop; do
   sleep 1; shot "shape-$SH"
 done
 ui tap text="Squircle" 2>/dev/null || true; sleep 1
-python3 -c "import PIL" 2>/dev/null || python3 -m pip install -q pillow >/dev/null 2>&1 || true
-HAVE_PIL=0; python3 -c "import PIL" 2>/dev/null && HAVE_PIL=1
-[ "$HAVE_PIL" = 1 ] || echo "::warning title=pillow missing::screenshot ring checks skipped; the instrumented SystemCutFramingTest (step 0) still gated the framing"
+# The screenshot framing checks need Pillow. Retry the install; if it is still missing the lane FAILS (a gate check never silently turns into a warning).
+for try in 1 2 3; do python3 -c "import PIL" 2>/dev/null && break; python3 -m pip install -q pillow >/dev/null 2>&1 || sleep 5; done
+python3 -c "import PIL" 2>/dev/null || fail "Pillow is not available: the screenshot framing checks cannot run"
+HAVE_PIL=1
 shot preview-squircle-framing
 if [ "$HAVE_PIL" = 1 ]; then python3 scripts/framing_check.py "$OUT/preview-squircle-framing.png" frac 0.125 0.23 0.875 0.53 || fail "in-app Squircle preview does not show the whole picture"; fi
 # rotation must not lose the session: type a name, rotate, check both survive
