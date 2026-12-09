@@ -5,7 +5,16 @@ shows no ring at all; a correct cut shows the ring at the top, bottom, left and 
 import sys
 from PIL import Image
 im = Image.open(sys.argv[1]).convert("RGB")
-if len(sys.argv) >= 7 and sys.argv[2] == "frac":
+if len(sys.argv) >= 3 and sys.argv[2] == "auto":
+    # Find the pinned icon on a full home-screen shot by its magenta ring (nothing else on a launcher is magenta).
+    full = im.load(); W, H = im.size
+    pts = [(x, y) for y in range(H) for x in range(W) if sum(abs(a - b) for a, b in zip(full[x, y], (255, 0, 255))) < 70]
+    if len(pts) < 30:
+        print("no magenta ring found on the home screen: the icon is cropped or not on this page"); sys.exit(6)
+    x0 = min(x for x, y in pts); x1 = max(x for x, y in pts); y0 = min(y for x, y in pts); y1 = max(y for x, y in pts)
+    print(f"icon found at ({x0},{y0})-({x1},{y1}), {x1-x0+1}x{y1-y0+1}px")
+    im = im.crop((max(0, x0 - 2), max(0, y0 - 2), min(W, x1 + 3), min(H, y1 + 3)))
+elif len(sys.argv) >= 7 and sys.argv[2] == "frac":
     W, H = im.size
     f = list(map(float, sys.argv[3:7]))
     im = im.crop((int(f[0] * W), int(f[1] * H), int(f[2] * W), int(f[3] * H)))

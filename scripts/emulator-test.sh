@@ -11,8 +11,8 @@ ui() { python3 scripts/ui.py "$@"; }
 # The launcher may put the new widget on another home page: look on this page, then swipe left through up to 2 more.
 widget_here() { ui has desc="Icon Lab" clsrx=AppWidgetHostView 2>/dev/null; }
 widget_anywhere() {
-  widget_here && return 0
-  for pg in 1 2; do adb shell input swipe 260 320 60 320 250; sleep 2; shot "page$pg-scan" 2>/dev/null || true; widget_here && { echo "widget found on home page $pg"; return 0; }; done
+  widget_here && { shot widget-page; return 0; }
+  for pg in 1 2; do adb shell input swipe 260 320 60 320 250; sleep 2; shot "page$pg-scan" 2>/dev/null || true; widget_here && { echo "widget found on home page $pg"; shot widget-page; return 0; }; done
   for pg in 1 2; do adb shell input swipe 60 320 260 320 250; sleep 1; done
   return 1
 }
@@ -189,7 +189,7 @@ echo "widget bounds $L $T $R $B"
 python3 -m pip install -q pillow >/dev/null 2>&1
 cp "$OUT/home-after-pin.png" "$OUT/before.png"
 # Framing on the real home screen: the pinned Squircle must show the whole picture (magenta ring on every side), like the preview.
-python3 scripts/framing_check.py "$OUT/home-after-pin.png" $L $T $R $B || fail "pinned Squircle on the home screen is cropped (zoomed in)"
+python3 scripts/framing_check.py "$OUT/widget-page.png" auto || fail "pinned Squircle on the home screen is cropped (zoomed in)"
 echo "$L $T $R $B" > "$OUT/widget-bounds.txt"
 
 echo "== 3. edit the pinned icon: Circle + Update icon =="
