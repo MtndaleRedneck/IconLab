@@ -145,26 +145,28 @@ class IconWidget : AppWidgetProvider() {
             val cw = ((wdp * d).toInt() and 1.inv()).coerceAtLeast(2)
             val ch = ((hdp * d).toInt() and 1.inv()).coerceAtLeast(2)
             val gap = 1 * d
-            val labelH = if (label.isBlank()) 0f else 14 * d
-            var vis = minOf(basePx, (wdp * d).toInt()).coerceAtLeast(8)
-            var block = vis + gap + labelH
-            var top = Math.round((ch - block) / 2f).toFloat()
-            var left = Math.round((cw - vis) / 2f).toFloat()
-            // Shrink only when the icon+label block cannot fit the cell, never for the corner clip.
-            var guard = 0
-            while ((top < 0f || top + block > ch) && vis > 24 && guard++ < 200) {
-                vis -= 2
-                block = vis + gap + labelH
-                top = Math.round((ch - block) / 2f).toFloat()
-                left = Math.round((cw - vis) / 2f).toFloat()
+            val fullLabelH = if (label.isBlank()) 0f else 14 * d
+            // The icon is the product: it always draws at stock size, bounded only by the cell itself.
+            val vis = minOf(basePx, cw, ch).coerceAtLeast(8)
+            // The label yields. On a short cell (some launchers give a 1x1 widget ~60dp of height) the old
+            // "shrink the whole block to fit" loop cut the icon ~21-23% below stock to keep the label - the exact
+            // defect the real-device gate measures. Now the label allowance shrinks first and the label drops
+            // entirely when it cannot fit whole; the icon never moves.
+            var labelH = fullLabelH
+            if (vis + gap + labelH > ch) {
+                labelH = ch - vis - gap
+                if (labelH < fullLabelH) labelH = 0f
             }
+            val block = vis + if (labelH > 0f) gap + labelH else 0f
+            val top = Math.round(((ch - block) / 2f).coerceAtLeast(0f)).toFloat()
+            val left = Math.round((cw - vis) / 2f).toFloat()
             val out = android.graphics.Bitmap.createBitmap(cw, ch, android.graphics.Bitmap.Config.ARGB_8888)
             // No density: the host must not rescale these pixels.
             out.density = android.graphics.Bitmap.DENSITY_NONE
             val cv = android.graphics.Canvas(out)
             val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
             cv.drawBitmap(downscale(icon, vis), null, android.graphics.RectF(left, top, left + vis, top + vis), p)
-            if (label.isNotBlank()) {
+            if (label.isNotBlank() && labelH > 0f) {
                 val tp = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                     color = android.graphics.Color.WHITE; textSize = 12f * d
                     setShadowLayer(3 * d, 0f, 0f, 0x99000000.toInt())

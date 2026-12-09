@@ -279,6 +279,24 @@ class ScreenshotTest {
         for ((x, y) in listOf(0 to 0, 299 to 0, 0 to 299, 299 to 299)) org.junit.Assert.assertTrue("cut corner $x,$y", Color.alpha(cut.getPixel(x, y)) > 250)
     }
 
+    @Test fun tightCellKeepsStockIconSizeAndDropsLabel() {
+        // Real-device gate defect: launchers that give a 1x1 widget ~60dp of height (Samsung carrier launcher,
+        // Pixel launcher) made the old fit-the-block loop shrink the icon ~21-23% below stock to keep the label.
+        // The icon must stay at stock size; the label drops instead.
+        val ctx = paparazzi.context
+        val d = ctx.resources.displayMetrics.density
+        val icon = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888).also { Canvas(it).drawColor(0xFF2AA198.toInt()) }
+        val wdp = 68; val hdp = 60
+        val bmp = IconWidget.composeBitmap(ctx, icon, "Podcasts", wdp, hdp)!!
+        var x0 = bmp.width; var x1 = -1
+        for (y in 0 until bmp.height) for (x in 0 until bmp.width) if (Color.alpha(bmp.getPixel(x, y)) > 200) {
+            if (x < x0) x0 = x; if (x > x1) x1 = x
+        }
+        val want = minOf(IconWidget.launcherIconPx(ctx), bmp.width, bmp.height)
+        org.junit.Assert.assertTrue("tight cell shrank the icon: ${x1 - x0 + 1}px vs stock $want", Math.abs((x1 - x0 + 1) - want) <= 2)
+        org.junit.Assert.assertTrue("icon wider than the cell", x1 - x0 + 1 <= bmp.width)
+    }
+
     @Test fun pinnedIconDrawsAtStockLauncherSize() {
         val ctx = paparazzi.context
         val icon = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888).also { Canvas(it).drawColor(0xFF2AA198.toInt()) }
