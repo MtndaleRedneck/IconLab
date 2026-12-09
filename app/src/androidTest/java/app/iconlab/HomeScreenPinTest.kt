@@ -105,7 +105,8 @@ class HomeScreenPinTest {
             val found = device.findObjects(By.descContains("Icon Lab"))
             val all = found?.filter { it.visibleBounds.width() >= 20 }.orEmpty()
             val widgetHosts = all.filter { (it.className ?: "").lowercase().let { n -> n.contains("appwidgethostview") || n.contains("widgetcell") } }
-            val widgets = if (widgetHosts.isNotEmpty()) widgetHosts else all
+            // Dock suggestion icons carry the same desc but are plain TextViews: never those, even as a fallback.
+            val widgets = if (widgetHosts.isNotEmpty()) widgetHosts else all.filter { it.className != "android.widget.TextView" }
             if (widgets.isNotEmpty()) {
                 val shot = File(outDir, "home-page$swipe.png")
                 device.takeScreenshot(shot)
@@ -225,7 +226,7 @@ class HomeScreenPinTest {
                 val p = px[y * w + x]
                 val pr = p shr 16 and 0xFF; val pg = p shr 8 and 0xFF; val pb = p and 0xFF
                 val d = (pr - cr) * (pr - cr) + (pg - cg) * (pg - cg) + (pb - cb) * (pb - cb)
-                if (d < 60 * 60) {
+                if (d < 38 * 38) {
                     if (x < x0) x0 = x; if (x > x1) x1 = x
                     if (y < y0) y0 = y; if (y > y1) y1 = y
                     n++
