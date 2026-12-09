@@ -109,6 +109,7 @@ class HomeScreenPinTest {
         val maxAccept = drawnPx + maxOf(8, drawnPx / 12)
         val widthsByLabel = mutableMapOf<String, Int>()
         val measured = mutableSetOf<String>()
+        val cornerFailures = mutableListOf<String>()
         for (swipe in 0..5) {
             val found = device.findObjects(By.descContains("Icon Lab"))
             val all = found?.filter { it.visibleBounds.width() >= 20 }.orEmpty()
@@ -139,6 +140,23 @@ class HomeScreenPinTest {
                             widthsByLabel[label] = width
                             report.append("$label: ${width}x${bb[3]-bb[1]+1}px, center x=${(bb[0]+bb[2])/2}\n")
                             crop(bmp, bb, File(outDir, "pin-${shape.name}.png"))
+                            // The launcher must not clip the pin's top corners: the flat span of the top edge has to match the bottom edge.
+                            run {
+                                fun span(y: Int): Int {
+                                    var n = 0
+                                    for (x in bb[0]..bb[2]) {
+                                        val q = px[y * bmp.width + x]
+                                        val dr = (q shr 16 and 0xFF) - (color shr 16 and 0xFF); val dg = (q shr 8 and 0xFF) - (color shr 8 and 0xFF); val db = (q and 0xFF) - (color and 0xFF)
+                                        if (dr * dr + dg * dg + db * db < 38 * 38) n++
+                                    }
+                                    return n
+                                }
+                                val topSpan = span(bb[1] + 1); val botSpan = span(bb[3] - 1)
+                                report.append("$label: edge spans top=$topSpan bottom=$botSpan\n")
+                                if (shape == IconShape.SQUARE || shape == IconShape.ROUNDED) {
+                                    if (topSpan < botSpan - maxOf(6, botSpan / 10)) cornerFailures += "$label top corners clipped (top edge span $topSpan vs bottom $botSpan)"
+                                }
+                            }
                         }
                     }
                 }
@@ -187,6 +205,7 @@ class HomeScreenPinTest {
         // One run reports EVERYTHING: every shape measured, every comparison logged, every failure
         // collected and asserted once at the end - never stop at the first failed shape.
         val failures = mutableListOf<String>()
+        failures += cornerFailures
         val unmeasured = pins.map { it.third }.filter { it !in measured }
         if (unmeasured.isNotEmpty()) failures += "shapes not measured on the home screen: $unmeasured"
         if (stockWidths.size < 2) failures += "fewer than 2 stock launcher icons measured for comparison (${stockWidths.size})"
