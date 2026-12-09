@@ -1,6 +1,8 @@
 ## Icon Lab 1.2.4
 
-- Every pinned icon, in every shape, is the exact same size and sits in the exact same spot as the other icons on your home screen.
+- Pinned icons, in every shape, draw at the same size as the other icons on your home screen, centered in their cell.
+- On a very short home-screen cell the name under a pinned icon drops away so the icon itself stays full size.
+- The Add to home screen button text is a little smaller, matching the other apps.
 - Your phone's own shape fills edge to edge: the picture is no longer shrunk inside it.
 - The keyboard's Done key closes the keyboard and puts the name field to rest until you tap it again. Picking a shape also finishes the name.
 - The update dialog no longer has a Skip this version button: update now or later.

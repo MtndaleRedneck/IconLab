@@ -181,7 +181,7 @@ class HomeScreenPinTest {
         val failures = mutableListOf<String>()
         val unmeasured = pins.map { it.third }.filter { it !in measured }
         if (unmeasured.isNotEmpty()) failures += "shapes not measured on the home screen: $unmeasured"
-        if (stockWidths.isEmpty()) failures += "no stock launcher icons measured for comparison"
+        if (stockWidths.size < 2) failures += "fewer than 2 stock launcher icons measured for comparison (${stockWidths.size})"
         if (stockWidths.isNotEmpty()) {
             val stockMedian = stockWidths.sorted()[stockWidths.size / 2]
             for (triple in pins) {
