@@ -91,7 +91,6 @@ fun UpdateHost() {
         if (checkedThisProcess) return@LaunchedEffect
         checkedThisProcess = true
         val info = withContext(Dispatchers.IO) { Updater.check(current) } ?: return@LaunchedEffect
-        if (info.versionName == prefs.getString("skipped_update", null)) return@LaunchedEffect
         updateUi = UpdateUi.Offer(info)
     }
 
@@ -127,8 +126,6 @@ fun UpdateHost() {
                         DialogButton("Update", primary = true) { startUpdate(u.info) }
                         Spacer(Modifier.height(8.dp))
                         DialogButton("Later") { updateUi = null }
-                        Spacer(Modifier.height(8.dp))
-                        DialogButton("Skip this version") { prefs.edit().putString("skipped_update", u.info.versionName).apply(); updateUi = null }
                     }
                 },
                 confirmButton = {},
