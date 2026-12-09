@@ -85,17 +85,28 @@ class HomeScreenPinTest {
         }
 
         device.pressHome()
-        Thread.sleep(1500)
+        Thread.sleep(3500)
 
         // The placed widget is a single ImageView: its label is drawn into the bitmap, so
         // UiAutomator can only see the host container (content description = the provider
         // label "Icon Lab"). Swipe through the home pages and measure every pinned widget
         // where the launcher dropped it, anchoring each measurement to the widget's own bounds.
+        // Two traps, both seen on real runs: launchers show an app-SUGGESTION icon (dock/app
+        // shelf) whose content description is also "Icon Lab" - it is not a widget host, and
+        // reading it produced a 75px sliver and a bogus OK; and a pin still landing mid-settle
+        // reads wider than it was drawn. Real widget hosts are AppWidgetHostView containers;
+        // dock icons are not. Reads outside the plausible band around the drawn size are
+        // rejected so the same shape is re-read on the next host or page.
+        val drawnPx = IconWidget.launcherIconPx(ctx)
+        val maxAccept = drawnPx + maxOf(8, drawnPx / 12)
         val widthsByLabel = mutableMapOf<String, Int>()
         val measured = mutableSetOf<String>()
         for (swipe in 0..5) {
-            val widgets = device.findObjects(By.descContains("Icon Lab"))
-            if (!widgets.isNullOrEmpty()) {
+            val found = device.findObjects(By.descContains("Icon Lab"))
+            val all = found?.filter { it.visibleBounds.width() >= 20 }.orEmpty()
+            val widgetHosts = all.filter { (it.className ?: "").lowercase().let { n -> n.contains("appwidgethostview") || n.contains("widgetcell") } }
+            val widgets = if (widgetHosts.isNotEmpty()) widgetHosts else all
+            if (widgets.isNotEmpty()) {
                 val shot = File(outDir, "home-page$swipe.png")
                 device.takeScreenshot(shot)
                 val bmp = BitmapFactory.decodeFile(shot.path)
@@ -105,14 +116,19 @@ class HomeScreenPinTest {
                     for (w in widgets) {
                         val r = w.visibleBounds
                         if (r.width() < 20) continue
-                        report.append("widget host bounds: ${r.width()}x${r.height()}px at (${r.left},${r.top})\n")
+                        report.append("widget host bounds: ${r.width()}x${r.height()}px at (${r.left},${r.top}) class=${w.className}\n")
                         val region = intArrayOf(r.left, r.top, r.right, r.bottom)
                         for ((shape, color, label) in pins) {
                             if (label in measured) continue
                             val bb = colorBBox(px, bmp.width, bmp.height, color, region) ?: continue
+                            val width = bb[2] - bb[0] + 1
+                            if (width < drawnPx / 2 || width > maxAccept) {
+                                report.append("$label: rejected read ${width}x${bb[3]-bb[1]+1}px (drawn $drawnPx, wrong object or still settling)\n")
+                                continue
+                            }
                             measured += label
-                            widthsByLabel[label] = bb[2] - bb[0] + 1
-                            report.append("$label: ${bb[2]-bb[0]+1}x${bb[3]-bb[1]+1}px, center x=${(bb[0]+bb[2])/2}\n")
+                            widthsByLabel[label] = width
+                            report.append("$label: ${width}x${bb[3]-bb[1]+1}px, center x=${(bb[0]+bb[2])/2}\n")
                             crop(bmp, bb, File(outDir, "pin-${shape.name}.png"))
                         }
                     }
