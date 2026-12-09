@@ -101,13 +101,17 @@ fun maskPath(shape: IconShape, x: Float, y: Float, s: Float): Path {
  * falls back to the path.
  */
 fun systemCut(img: android.graphics.Bitmap, res: android.content.res.Resources): android.graphics.Bitmap? = runCatching {
-    // The picture is the layer, full bleed: AdaptiveIconDrawable draws the layer at 108 units and the mask shows
-    // the middle 100, so the picture fills the shape exactly like the path-cut shapes (and like any full-bleed
-    // adaptive icon on the launcher). It must NOT be letterboxed into the middle 72-unit safe zone: that showed
-    // the picture at 72% of the icon (the "tiny" squircle).
+    // AdaptiveIconDrawable draws its layers 1.5x the size of its bounds (108 units against the 72 the mask shows,
+    // DEFAULT_VIEW_PORT_SCALE = 2/3) and the mask cuts the middle of that. A full-bleed picture used as the layer is
+    // therefore cropped to its middle two thirds: the "zoomed in" Squircle. So the picture goes in the middle of a
+    // layer 1.5x its size: the mask then cuts exactly the whole picture, like the path-cut shapes and the preview.
     val px = img.width
+    val layerPx = px * 3 / 2
+    val layer = android.graphics.Bitmap.createBitmap(layerPx, layerPx, android.graphics.Bitmap.Config.ARGB_8888)
+    val off = (layerPx - px) / 2f
+    android.graphics.Canvas(layer).drawBitmap(img, off, off, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
     val d = android.graphics.drawable.AdaptiveIconDrawable(
-        android.graphics.drawable.BitmapDrawable(res, img),
+        android.graphics.drawable.BitmapDrawable(res, layer),
         android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
     )
     val out = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)

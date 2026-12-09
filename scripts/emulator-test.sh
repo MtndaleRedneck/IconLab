@@ -100,6 +100,9 @@ for SH in Squircle Circle Rounded Square Teardrop; do
   sleep 1; shot "shape-$SH"
 done
 ui tap text="Squircle" 2>/dev/null || true; sleep 1
+python3 -m pip install -q pillow >/dev/null 2>&1
+shot preview-squircle-framing
+python3 scripts/framing_check.py "$OUT/preview-squircle-framing.png" || fail "in-app Squircle preview does not show the whole picture"
 # rotation must not lose the session: type a name, rotate, check both survive
 ui tap cls=android.widget.EditText || fail "no name field to tap (rotation check)"
 sleep 1
@@ -185,6 +188,8 @@ read L T R B < <(ui bounds desc="Icon Lab" clsrx=AppWidgetHostView 2>/dev/null |
 echo "widget bounds $L $T $R $B"
 python3 -m pip install -q pillow >/dev/null 2>&1
 cp "$OUT/home-after-pin.png" "$OUT/before.png"
+# Framing on the real home screen: the pinned Squircle must show the whole picture (magenta ring on every side), like the preview.
+python3 scripts/framing_check.py "$OUT/home-after-pin.png" $L $T $R $B || fail "pinned Squircle on the home screen is cropped (zoomed in)"
 echo "$L $T $R $B" > "$OUT/widget-bounds.txt"
 
 echo "== 3. edit the pinned icon: Circle + Update icon =="
