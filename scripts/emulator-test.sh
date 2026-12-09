@@ -31,6 +31,18 @@ adb install -r "$APK" >/dev/null || fail "install"
 adb shell pm grant app.iconlab android.permission.READ_MEDIA_IMAGES || fail "pm grant"
 adb logcat -c
 
+echo "== 0. phone-shape cut shows the whole picture (instrumented, on this emulator) =="
+adb install -r -t app/build/outputs/apk/debug/app-debug.apk >/dev/null || fail "install debug apk"
+adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null || fail "install framing test apk"
+adb shell am instrument -w -e class app.iconlab.SystemCutFramingTest app.iconlab.test/androidx.test.runner.AndroidJUnitRunner | tee "$OUT/systemcut-instrument.txt"
+adb logcat -d | grep "SYSTEMCUT" | tail -2 | tee -a "$OUT/systemcut-instrument.txt" || true
+grep -q "^OK (1 test)" "$OUT/systemcut-instrument.txt" || fail "phone-shape cut crops the picture (SystemCutFramingTest)"
+adb uninstall app.iconlab.test >/dev/null 2>&1 || true
+adb uninstall app.iconlab >/dev/null 2>&1 || true
+adb install -r "$APK" >/dev/null || fail "reinstall shrunk apk"
+adb shell pm grant app.iconlab android.permission.READ_MEDIA_IMAGES || fail "pm grant"
+adb logcat -c
+
 echo "== 1. name field resets on every open =="
 launch
 wait_for 30 has text="Choose an image" || fail "app did not show the empty state"
