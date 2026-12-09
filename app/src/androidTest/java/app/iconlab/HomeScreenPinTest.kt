@@ -29,10 +29,12 @@ class HomeScreenPinTest {
 
     // Unusual art colors so a color scan of the home screen finds our pins and nothing else.
     private val pins = listOf(
-        Triple(IconShape.SQUIRCLE, 0xFFC724B1.toInt(), "T Squircle"),  // magenta
+        Triple(IconShape.PHONE, 0xFFC724B1.toInt(), "T Phone"),        // magenta (the phone's own shape, shown as Squircle on Samsung)
         Triple(IconShape.CIRCLE, 0xFFE67E22.toInt(), "T Circle"),      // orange
         Triple(IconShape.ROUNDED, 0xFF2AA198.toInt(), "T Rounded"),    // teal
         Triple(IconShape.SQUARE, 0xFF7D3C98.toInt(), "T Square"),      // purple
+        Triple(IconShape.TEARDROP, 0xFFD35400.toInt(), "T Teardrop"),  // burnt orange
+        Triple(IconShape.SQUIRCLE, 0xFF1F8A4C.toInt(), "T SquircleFixed"), // green (the fixed squircle)
     )
 
     private val stockLabels = listOf(
@@ -189,6 +191,33 @@ class HomeScreenPinTest {
                 val tol = maxOf(3, (stockMedian * 0.05f).toInt())
                 val line = "${triple.third} is ${w}px vs stock ~${stockMedian}px (tol $tol)"
                 if (kotlin.math.abs(w - stockMedian) <= tol) report.append("OK: $line\n") else failures += line
+            }
+        }
+        // "Update icon" flow, as the app does it (re-save the shaped bitmap, push a fresh view into the live widget), then look again:
+        // the pinned icons must not change size or corners after an update. Evidence only; shown for several seconds in the run video.
+        runCatching {
+            val am = AppWidgetManager.getInstance(ctx)
+            val ids = am.getAppWidgetIds(ComponentName(ctx, IconWidget::class.java))
+            report.append("update flow: ${ids.size} live widgets\n")
+            for (id in ids) {
+                val label = IconWidget.prefs(ctx).getString("wl_$id", "") ?: ""
+                val shape = pins.firstOrNull { it.third == label }?.let { it.first } ?: continue
+                val color = pins.first { it.third == label }.second
+                val art = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888)
+                Canvas(art).apply {
+                    drawColor(color)
+                    drawCircle(512f, 512f, 260f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0xFFF2C14E.toInt() })
+                }
+                FileOutputStream(IconWidget.file(ctx, id)).use { shapedBitmap(ctx.resources, art, shape, 1f, 1024).compress(Bitmap.CompressFormat.PNG, 100, it) }
+                am.updateAppWidget(id, IconWidget.views(ctx, id))
+            }
+            Thread.sleep(2500)
+            device.pressHome(); Thread.sleep(1500)
+            val upd = File(outDir, "home-after-update.png"); device.takeScreenshot(upd)
+            for (swipe in 0..3) {
+                if (swipe > 0) { device.swipe(device.displayWidth * 4 / 5, device.displayHeight / 2, device.displayWidth / 5, device.displayHeight / 2, 20); Thread.sleep(1200) }
+                device.takeScreenshot(File(outDir, "home-after-update-page$swipe.png"))
+                Thread.sleep(3000)
             }
         }
         File(outDir, "measurements.txt").writeText(report.toString())
