@@ -178,7 +178,7 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
 }
 
 @Composable
-fun PrimaryButton(text: String, enabled: Boolean, modifier: Modifier = Modifier, corner: Dp = 18.dp, minHeight: Dp = 60.dp, fontSize: TextUnit = 20.sp, onClick: () -> Unit) {
+fun PrimaryButton(text: String, enabled: Boolean, modifier: Modifier = Modifier, corner: Dp = 18.dp, minHeight: Dp = 60.dp, fontSize: TextUnit = 15.sp, onClick: () -> Unit) {
     // Ombre: vertical gradient, top = accent lightened 20%, bottom = accent. Corners 18dp like BingeMote's buttons
     // (14dp on its compact Settings buttons), 6dp shadow at rest, 2dp pressed, pressed shrinks to 0.94 with a 15% black overlay.
     val tap = rememberTap()
@@ -302,7 +302,7 @@ fun GlyphIcon(g: Glyph, color: Color = C.Muted, size: Dp = 20.dp) {
 
 val CARD = RoundedCornerShape(20.dp)
 
-/** BingeMote's card: 16dp corners, top-to-bottom gradient, 16dp padding, plain 17sp semibold title (none when empty), no icon, no shadow. */
+/** The shared card: 20dp corners, top-to-bottom ombre (Card2 to Card), 16dp padding, plain 16sp bold title (none when empty), no icon, no shadow. */
 @Composable
 fun SectionCard(title: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null, topPad: Dp = 16.dp, bottomPad: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
     // Even top and bottom: a title row carries about 4dp of line slack above the glyphs, so titled cards take 12dp on top; bottomPad is trimmed where the last row carries its own slack.
@@ -390,7 +390,7 @@ fun ShapeCard(s: UiState, a: Actions) {
         pickerEntries(phoneShape).forEach { (sh, label) ->
             val on = sh == s.shape && s.shapePicked
             Column(
-                Modifier.weight(1f).aspectRatio(0.86f).focusRing(RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp))
+                Modifier.weight(1f).aspectRatio(0.86f).focusRing(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
                     .background(Brush.verticalGradient(if (on) listOf(C.AccentTop, C.Accent) else listOf(C.Tile, C.Raised)))
                     .clickable { tap(); a.setShape(sh) },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
