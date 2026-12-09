@@ -12,6 +12,9 @@ if len(sys.argv) >= 3 and sys.argv[2] == "auto":
     if len(pts) < 30:
         print("no magenta ring found on the home screen: the icon is cropped or not on this page"); sys.exit(6)
     x0 = min(x for x, y in pts); x1 = max(x for x, y in pts); y0 = min(y for x, y in pts); y1 = max(y for x, y in pts)
+    bw, bh = x1 - x0 + 1, y1 - y0 + 1
+    if min(bw, bh) < 20 or not (0.8 <= bw / bh <= 1.25):
+        print(f"magenta pixels do not form one square icon ({bw}x{bh}px): not the pinned icon, or it is cropped"); sys.exit(7)
     print(f"icon found at ({x0},{y0})-({x1},{y1}), {x1-x0+1}x{y1-y0+1}px")
     im = im.crop((max(0, x0 - 2), max(0, y0 - 2), min(W, x1 + 3), min(H, y1 + 3)))
 elif len(sys.argv) >= 7 and sys.argv[2] == "frac":

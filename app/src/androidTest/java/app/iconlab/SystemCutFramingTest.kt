@@ -26,9 +26,12 @@ class SystemCutFramingTest {
 
     private fun isRing(c: Int) = Color.red(c) > 200 && Color.green(c) < 80 && Color.blue(c) > 200
 
-    @Test fun cutShowsTheWholePicture() {
+    @Test fun cutShowsTheWholePicture() = check(432)
+
+    @Test fun cutShowsTheWholePictureOddSize() = check(433)
+
+    private fun check(px: Int) {
         val res = InstrumentationRegistry.getInstrumentation().targetContext.resources
-        val px = 432
         val cut = systemCut(picture(px), res)
         assertNotNull("system gave no icon mask", cut)
         cut!!
