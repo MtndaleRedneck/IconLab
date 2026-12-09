@@ -102,7 +102,7 @@ done
 ui tap text="Squircle" 2>/dev/null || true; sleep 1
 python3 -m pip install -q pillow >/dev/null 2>&1
 shot preview-squircle-framing
-python3 scripts/framing_check.py "$OUT/preview-squircle-framing.png" || fail "in-app Squircle preview does not show the whole picture"
+python3 scripts/framing_check.py "$OUT/preview-squircle-framing.png" frac 0.125 0.23 0.875 0.53 || fail "in-app Squircle preview does not show the whole picture"
 # rotation must not lose the session: type a name, rotate, check both survive
 ui tap cls=android.widget.EditText || fail "no name field to tap (rotation check)"
 sleep 1

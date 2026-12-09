@@ -5,7 +5,11 @@ shows no ring at all; a correct cut shows the ring at the top, bottom, left and 
 import sys
 from PIL import Image
 im = Image.open(sys.argv[1]).convert("RGB")
-if len(sys.argv) >= 6:
+if len(sys.argv) >= 7 and sys.argv[2] == "frac":
+    W, H = im.size
+    f = list(map(float, sys.argv[3:7]))
+    im = im.crop((int(f[0] * W), int(f[1] * H), int(f[2] * W), int(f[3] * H)))
+elif len(sys.argv) >= 6:
     im = im.crop(tuple(map(int, sys.argv[2:6])))
 w, h = im.size
 px = im.load()
