@@ -147,7 +147,12 @@ class IconWidget : AppWidgetProvider() {
             val gap = 1 * d
             val fullLabelH = if (label.isBlank()) 0f else 14 * d
             // The icon is the product: it always draws at stock size, bounded only by the cell itself.
-            val vis = minOf(basePx, cw, ch).coerceAtLeast(8)
+            // One UI Home draws stock icons at ~90% of the widget host's true width and scales the
+            // widget view down to fit its cell (measured on a Galaxy S24: cell bitmap 228px -> host
+            // 190px, stock icon 171px = 0.9 * host width). Sizing the icon to 90% of the cell bitmap
+            // makes the launcher's own fit land it at exactly stock size. Stock launchers (AOSP,
+            // Pixel) place the cell bitmap 1:1, so keep the measured stock pixel size there.
+            val vis = minOf(if (oneUiHome(c)) (cw * 0.90f).toInt() else basePx, cw, ch).coerceAtLeast(8)
             // The label yields. On a short cell (some launchers give a 1x1 widget ~60dp of height) the old
             // "shrink the whole block to fit" loop cut the icon ~21-23% below stock to keep the label - the exact
             // defect the real-device gate measures. Now the label allowance shrinks first and the label drops
@@ -184,6 +189,12 @@ class IconWidget : AppWidgetProvider() {
          * smaller than the launcher's real icons, so this measured factor is used instead.
          */
         fun launcherIconPx(c: Context): Int = (c.resources.displayMetrics.widthPixels * 0.151f).toInt()
+
+        /** True when the default home launcher is Samsung One UI Home. */
+        fun oneUiHome(c: Context): Boolean {
+            val i = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME)
+            return c.packageManager.resolveActivity(i, 0)?.activityInfo?.packageName == "com.sec.android.app.launcher"
+        }
     }
 
     override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: android.os.Bundle) {
