@@ -45,6 +45,8 @@ class HomeScreenPinTest {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         val outDir = File(ctx.getExternalFilesDir(null), "testlab").apply { mkdirs() }
         val report = StringBuilder()
+        val dm = ctx.resources.displayMetrics
+        report.append("device: ${dm.widthPixels}x${dm.heightPixels}px density=${dm.density} dpi=${dm.densityDpi} drawnIconPx=${IconWidget.launcherIconPx(ctx)}\n")
 
         device.pressHome()
         Thread.sleep(1500)
@@ -103,6 +105,7 @@ class HomeScreenPinTest {
                     for (w in widgets) {
                         val r = w.visibleBounds
                         if (r.width() < 20) continue
+                        report.append("widget host bounds: ${r.width()}x${r.height()}px at (${r.left},${r.top})\n")
                         val region = intArrayOf(r.left, r.top, r.right, r.bottom)
                         for ((shape, color, label) in pins) {
                             if (label in measured) continue
@@ -156,21 +159,24 @@ class HomeScreenPinTest {
             crop(sbmp, bb, File(outDir, "stock-$stockIndex-$lbl.png"))
         }
 
+        // One run reports EVERYTHING: every shape measured, every comparison logged, every failure
+        // collected and asserted once at the end - never stop at the first failed shape.
+        val failures = mutableListOf<String>()
+        val unmeasured = pins.map { it.third }.filter { it !in measured }
+        if (unmeasured.isNotEmpty()) failures += "shapes not measured on the home screen: $unmeasured"
+        if (stockWidths.isEmpty()) failures += "no stock launcher icons measured for comparison"
+        if (stockWidths.isNotEmpty()) {
+            val stockMedian = stockWidths.sorted()[stockWidths.size / 2]
+            for (triple in pins) {
+                val w = widthsByLabel[triple.third] ?: continue
+                val tol = maxOf(3, (stockMedian * 0.05f).toInt())
+                val line = "${triple.third} is ${w}px vs stock ~${stockMedian}px (tol $tol)"
+                if (kotlin.math.abs(w - stockMedian) <= tol) report.append("OK: $line\n") else failures += line
+            }
+        }
         File(outDir, "measurements.txt").writeText(report.toString())
         println("TestLabPin: report follows\n$report")
-
-        val unmeasured = pins.map { it.third }.filter { it !in measured }
-        assertTrue("shapes not measured on the home screen: $unmeasured", unmeasured.isEmpty())
-        assertTrue("no stock launcher icons measured for comparison", stockWidths.isNotEmpty())
-        val stockMedian = stockWidths.sorted()[stockWidths.size / 2]
-        for (triple in pins) {
-            val w = widthsByLabel.getValue(triple.third)
-            val tol = maxOf(3, (stockMedian * 0.05f).toInt())
-            assertTrue(
-                "${triple.third} is ${w}px but stock icons are ~${stockMedian}px (tol $tol)",
-                kotlin.math.abs(w - stockMedian) <= tol,
-            )
-        }
+        assertTrue("pin gate failures (all shapes):\n" + failures.joinToString("\n"), failures.isEmpty())
     }
 
     private fun confirmPinSheet(device: UiDevice) {
