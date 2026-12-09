@@ -36,7 +36,7 @@ adb install -r -t app/build/outputs/apk/debug/app-debug.apk >/dev/null || fail "
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null || fail "install framing test apk"
 adb shell am instrument -w -e class app.iconlab.SystemCutFramingTest app.iconlab.test/androidx.test.runner.AndroidJUnitRunner | tee "$OUT/systemcut-instrument.txt"
 adb logcat -d | grep "SYSTEMCUT" | tail -2 | tee -a "$OUT/systemcut-instrument.txt" || true
-grep -q "^OK (2 tests)" "$OUT/systemcut-instrument.txt" || fail "phone-shape cut crops the picture (SystemCutFramingTest)"
+grep -q "^OK (3 tests)" "$OUT/systemcut-instrument.txt" || fail "phone-shape cut crops the picture (SystemCutFramingTest)"
 adb uninstall app.iconlab.test >/dev/null 2>&1 || true
 adb uninstall app.iconlab >/dev/null 2>&1 || true
 adb install -r "$APK" >/dev/null || fail "reinstall shrunk apk"

@@ -30,11 +30,21 @@ class SystemCutFramingTest {
 
     @Test fun cutShowsTheWholePictureOddSize() = check(433)
 
+    /** The real caller: the "phone shape" tile (IconShape.PHONE, labelled with the phone's own mask name, e.g. Squircle on Samsung). */
+    @Test fun phoneShapeTileShowsTheWholePicture() {
+        val res = InstrumentationRegistry.getInstrumentation().targetContext.resources
+        val px = 432
+        assertRing(shapedBitmap(res, picture(px), IconShape.PHONE, 1f, px), px)
+    }
+
     private fun check(px: Int) {
         val res = InstrumentationRegistry.getInstrumentation().targetContext.resources
         val cut = systemCut(picture(px), res)
         assertNotNull("system gave no icon mask", cut)
-        cut!!
+        assertRing(cut!!, px)
+    }
+
+    private fun assertRing(cut: Bitmap, px: Int) {
         val m = px / 2
         val inset = (px * 0.025f).toInt()
         val top = cut.getPixel(m, inset); val bottom = cut.getPixel(m, px - 1 - inset)

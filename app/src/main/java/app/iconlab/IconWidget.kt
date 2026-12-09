@@ -152,7 +152,9 @@ class IconWidget : AppWidgetProvider() {
             // 190px, stock icon 171px = 0.9 * host width). Sizing the icon to 90% of the cell bitmap
             // makes the launcher's own fit land it at exactly stock size. Stock launchers (AOSP,
             // Pixel) place the cell bitmap 1:1, so keep the measured stock pixel size there.
-            val vis = minOf(if (oneUiHome(c)) (cw * 0.945f).toInt() else basePx, cw, ch).coerceAtLeast(8)
+            // 1.2.5: 0.93, between the S24 gate numbers (0.90 = stock) and a later recording on a phone where the pin
+            // read ~7% under its neighbours; both stay inside the gate's 5% tolerance.
+            val vis = minOf(if (oneUiHome(c)) (cw * 0.93f).toInt() else basePx, cw, ch).coerceAtLeast(8)
             // The label yields. On a short cell (some launchers give a 1x1 widget ~60dp of height) the old
             // "shrink the whole block to fit" loop cut the icon ~21-23% below stock to keep the label - the exact
             // defect the real-device gate measures. Now the label allowance shrinks first and the label drops
