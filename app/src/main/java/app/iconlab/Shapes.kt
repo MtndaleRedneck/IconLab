@@ -106,10 +106,13 @@ fun systemCut(img: android.graphics.Bitmap, res: android.content.res.Resources):
     // therefore cropped to its middle two thirds: the "zoomed in" Squircle. So the picture goes in the middle of a
     // layer 1.5x its size: the mask then cuts exactly the whole picture, like the path-cut shapes and the preview.
     val px = img.width
-    val layerPx = px * 3 / 2
+    // Round up so an odd width still gets a whole-pixel layer, and draw the picture into exactly the middle 1/1.5 of it
+    // (plain integer division would shrink the layer below 1.5x and crop the picture a little).
+    val layerPx = (px * 3 + 1) / 2
     val layer = android.graphics.Bitmap.createBitmap(layerPx, layerPx, android.graphics.Bitmap.Config.ARGB_8888)
-    val off = (layerPx - px) / 2f
-    android.graphics.Canvas(layer).drawBitmap(img, off, off, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+    val side = layerPx / 1.5f
+    val off = (layerPx - side) / 2f
+    android.graphics.Canvas(layer).drawBitmap(img, null, android.graphics.RectF(off, off, off + side, off + side), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
     val d = android.graphics.drawable.AdaptiveIconDrawable(
         android.graphics.drawable.BitmapDrawable(res, layer),
         android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
