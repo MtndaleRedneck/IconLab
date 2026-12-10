@@ -164,13 +164,15 @@ class IconWidget : AppWidgetProvider() {
             // entirely when it cannot fit whole; the icon never moves.
             // The top clearance is reserved BEFORE the label gets any space: One UI rounds the widget host's
             // corners (~15dp on current builds), and an icon flush with the cell's top edge has its top corners
-            // cut by that clip (measured on a Galaxy S22 Ultra: top edge span 105px vs bottom 175px). When the
-            // cell cannot give the icon its size, this clearance and a whole label, the label drops.
-            val minTop = 5 * d
+            // cut by that clip (measured on a Galaxy S22 Ultra: top edge span 105px vs bottom 175px at zero
+            // clearance, 150px vs 173px at 5dp - still over the gate's 10% span loss). 7dp clears the arc far
+            // enough on that phone. When the cell cannot give the icon its size, this clearance and a whole
+            // label, the label shrinks to the text's own height first and drops only below that.
+            val minTop = 7 * d
             var labelH = fullLabelH
             if (vis + gap + labelH + minTop > ch) {
                 labelH = ch - vis - gap - minTop
-                if (labelH < fullLabelH) labelH = 0f
+                if (labelH < 12 * d) labelH = 0f
             }
             val block = vis + if (labelH > 0f) gap + labelH else 0f
             // Stock icons sit a little above the centre of their cell (measured against the neighbours on a real home screen).
