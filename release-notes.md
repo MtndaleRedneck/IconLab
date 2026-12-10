@@ -1,3 +1,8 @@
+## Icon Lab 1.2.6
+
+- Square and Rounded pins keep their own top corners on the home screen: the launcher no longer cuts them off, after updating an icon too.
+- Pinned icons draw at the same size as the other icons on your home screen on the Galaxy S24 and other newer Samsung phones.
+
 ## Icon Lab 1.2.5
 
 - Your phone's own shape (Squircle) now shows the whole picture, framed the same as in the preview, instead of zooming in on the middle.
