@@ -158,13 +158,13 @@ class IconWidget : AppWidgetProvider() {
             // the gate's tolerance; Square's full-bleed mask measures ~2px wider than the curved shapes at the same
             // vis. 0.92 lands Square ~175 and the rest ~173-174 on that phone and stays ~3px over stock on the S24.
             // S24-class One UI gives a 1x1 widget a much wider cell than the S22 Ultra (~251px bitmap vs
-            // ~190px on the gate devices) and scales the whole-cell bitmap down ~0.83 to fit the real host
-            // (~209px). A 1.03x cap on the 0.151*width stock proxy was tried here and clamped the icon to
-            // 167px, which rendered at 139px against seeded stock anchors of Gallery 166 / YouTube 189 /
-            // Maps 195 (~189px median = 0.9x host width, the law above): visibly undersized, gate fail on the
-            // real S24 home screen. The plain 0.92 rule lands ~191px against that 189px stock and stays gated
-            // on the S22 Ultra, so it governs on both. No cap.
-            val oneUiVis = (cw * 0.92f).toInt()
+            // ~190px on the gate devices) and fits that whole-cell bitmap into its real host at ~0.87-0.89,
+            // not ~0.98 like the S22 Ultra. Measured on the real S24 home screen: 0.92 rendered the pins at
+            // 202-206px against stock anchors Gallery 166 / YouTube 191 / Maps 191 (median 191) - +7-9%,
+            // outside the 5% gate. 0.88 lands ~196px there and ~165px on the S22 Ultra (stock 167): both
+            // inside tolerance. (A 1.03x cap on the 0.151*width proxy was also tried: it clamped to 167px,
+            // which fit to 139px - visibly undersized. Neither proxy survives both phones; 0.88 does.)
+            val oneUiVis = (cw * 0.88f).toInt()
             val vis = minOf(if (oneUiHome(c)) oneUiVis else basePx, cw, ch).coerceAtLeast(8)
             // The label yields. On a short cell (some launchers give a 1x1 widget ~60dp of height) the old
             // "shrink the whole block to fit" loop cut the icon ~21-23% below stock to keep the label - the exact
