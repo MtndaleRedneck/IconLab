@@ -154,19 +154,28 @@ class IconWidget : AppWidgetProvider() {
             // Pixel) place the cell bitmap 1:1, so keep the measured stock pixel size there.
             // 1.2.5: 0.93, between the S24 gate numbers (0.90 = stock) and a later recording on a phone where the pin
             // read ~7% under its neighbours; both stay inside the gate's 5% tolerance.
-            val vis = minOf(if (oneUiHome(c)) (cw * 0.93f).toInt() else basePx, cw, ch).coerceAtLeast(8)
+            // 1.2.6: 0.92. On the S22 Ultra (host 190px, stock icons 167px) 0.93 put Square at 176px, one pixel over
+            // the gate's tolerance; Square's full-bleed mask measures ~2px wider than the curved shapes at the same
+            // vis. 0.92 lands Square ~175 and the rest ~173-174 on that phone and stays ~3px over stock on the S24.
+            val vis = minOf(if (oneUiHome(c)) (cw * 0.92f).toInt() else basePx, cw, ch).coerceAtLeast(8)
             // The label yields. On a short cell (some launchers give a 1x1 widget ~60dp of height) the old
             // "shrink the whole block to fit" loop cut the icon ~21-23% below stock to keep the label - the exact
             // defect the real-device gate measures. Now the label allowance shrinks first and the label drops
             // entirely when it cannot fit whole; the icon never moves.
+            // The top clearance is reserved BEFORE the label gets any space: One UI rounds the widget host's
+            // corners (~15dp on current builds), and an icon flush with the cell's top edge has its top corners
+            // cut by that clip (measured on a Galaxy S22 Ultra: top edge span 105px vs bottom 175px). When the
+            // cell cannot give the icon its size, this clearance and a whole label, the label drops.
+            val minTop = 5 * d
             var labelH = fullLabelH
-            if (vis + gap + labelH > ch) {
-                labelH = ch - vis - gap
+            if (vis + gap + labelH + minTop > ch) {
+                labelH = ch - vis - gap - minTop
                 if (labelH < fullLabelH) labelH = 0f
             }
             val block = vis + if (labelH > 0f) gap + labelH else 0f
             // Stock icons sit a little above the centre of their cell (measured against the neighbours on a real home screen).
-            val top = Math.round(((ch - block) / 2f - vis * 0.045f).coerceAtLeast(0f)).toFloat()
+            // The nudge never pulls the icon into the host's top corner clip, and the block never overflows the cell bottom.
+            val top = Math.round(((ch - block) / 2f - vis * 0.045f).coerceAtLeast(minTop).coerceAtMost((ch - block).coerceAtLeast(0f))).toFloat()
             val left = Math.round((cw - vis) / 2f).toFloat()
             val out = android.graphics.Bitmap.createBitmap(cw, ch, android.graphics.Bitmap.Config.ARGB_8888)
             // No density: the host must not rescale these pixels.
