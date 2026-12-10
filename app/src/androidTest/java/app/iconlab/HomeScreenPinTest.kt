@@ -58,6 +58,13 @@ class HomeScreenPinTest {
         report.append("grid: $gridLog\n")
         device.pressHome()
         Thread.sleep(1500)
+        // Fresh Test Lab devices ship an empty home grid (dock only), and dock icons are not the grid
+        // size anchor: seed real stock shortcuts through the app drawer's Add to Home.
+        for (stock in listOf("Gallery", "YouTube", "Maps")) {
+            report.append("seed $stock: ${addToHome(device, stock)}\n")
+        }
+        device.pressHome()
+        Thread.sleep(1500)
 
         for ((shape, color, label) in pins) {
             var claimed = false
@@ -112,7 +119,12 @@ class HomeScreenPinTest {
         val cornerFailures = mutableListOf<String>()
         for (swipe in 0..5) {
             val found = device.findObjects(By.descContains("Icon Lab"))
-            val all = found?.filter { it.visibleBounds.width() >= 20 }.orEmpty()
+            // One UI 6.1 widget hosts carry no "Icon Lab" desc; also collect host containers by class.
+            val byClass = try {
+                device.findObjects(By.clazz(java.util.regex.Pattern.compile(".*AppWidgetHostView.*")))?.filter { it.visibleBounds.width() >= 20 }.orEmpty()
+            } catch (e: Throwable) { emptyList() }
+            val all = (found?.filter { it.visibleBounds.width() >= 20 }.orEmpty() + byClass)
+                .distinctBy { it.visibleBounds.run { "$left,$top,$right,$bottom" } }
             val widgetHosts = all.filter { (it.className ?: "").lowercase().let { n -> n.contains("appwidgethostview") || n.contains("widgetcell") } }
             // Dock suggestion icons carry the same desc but are plain TextViews: never those, even as a fallback.
             val widgets = if (widgetHosts.isNotEmpty()) widgetHosts else all.filter { it.className != "android.widget.TextView" }
@@ -170,36 +182,44 @@ class HomeScreenPinTest {
         }
         assertTrue("pinned widgets not found on any home screen page", measured.isNotEmpty())
 
-        // Stock icons: back on the default page, the launcher labels them, so find a label,
-        // take the square region above the label (the icon), and measure the pixels that
-        // differ from the wallpaper.
+        // Stock icons: the launcher labels them, so find a label, take the square region above it
+        // (the icon), and measure the pixels that differ from the wallpaper. Swipe through the pages:
+        // seeded shortcuts can land past the default page. Dock-row labels are skipped: the dock is
+        // not the grid.
         device.pressHome()
         Thread.sleep(1500)
-        val stockShot = File(outDir, "home-stock.png")
-        device.takeScreenshot(stockShot)
-        val sbmp = BitmapFactory.decodeFile(stockShot.path)
-        if (sbmp == null) {
-            File(outDir, "measurements.txt").writeText("stock screenshot decode failed\n")
-            fail("could not decode the home-screen screenshot")
-        }
-        val spx = IntArray(sbmp!!.width * sbmp.height)
-        sbmp.getPixels(spx, 0, sbmp.width, 0, 0, sbmp.width, sbmp.height)
         val stockWidths = mutableListOf<Int>()
+        val stockSeen = mutableSetOf<String>()
         var stockIndex = 0
-        for (lbl in stockLabels) {
+        val dockTop = device.displayHeight * 82 / 100
+        for (page in 0..5) {
+            if (page > 0) {
+                device.swipe(device.displayWidth * 4 / 5, device.displayHeight / 2, device.displayWidth / 5, device.displayHeight / 2, 20)
+                Thread.sleep(1200)
+            }
+            val stockShot = File(outDir, "home-stock$page.png")
+            device.takeScreenshot(stockShot)
+            val sbmp = BitmapFactory.decodeFile(stockShot.path) ?: continue
+            for (lbl in stockLabels) {
+                if (stockWidths.size >= 4) break
+                if (lbl in stockSeen) continue
+                val obj = device.findObject(By.desc(lbl)) ?: device.findObject(By.text(lbl)) ?: continue
+                val r = obj.visibleBounds
+                // The dock row is not the grid anchor: its icons can be a different size.
+                if (r.top > dockTop) continue
+                val side = r.width()
+                if (side < 20) continue
+                val region = intArrayOf(r.left, r.top, r.right, minOf(r.top + side, r.bottom))
+                val bb = iconBBox(sbmp, region) ?: continue
+                val w = bb[2] - bb[0] + 1
+                if (w < side / 2 || w > side) continue
+                stockWidths += w
+                stockSeen += lbl
+                stockIndex += 1
+                report.append("stock[$lbl]: ${w}px wide, center x=${(bb[0] + bb[2]) / 2} (page $page)\n")
+                crop(sbmp, bb, File(outDir, "stock-$stockIndex-$lbl.png"))
+            }
             if (stockWidths.size >= 4) break
-            val obj = device.findObject(By.desc(lbl)) ?: device.findObject(By.text(lbl)) ?: continue
-            val r = obj.visibleBounds
-            val side = r.width()
-            if (side < 20) continue
-            val region = intArrayOf(r.left, r.top, r.right, minOf(r.top + side, r.bottom))
-            val bb = iconBBox(sbmp, region) ?: continue
-            val w = bb[2] - bb[0] + 1
-            if (w < side / 2 || w > side) continue
-            stockWidths += w
-            stockIndex += 1
-            report.append("stock[$lbl]: ${w}px wide, center x=${(bb[0] + bb[2]) / 2}\n")
-            crop(sbmp, bb, File(outDir, "stock-$stockIndex-$lbl.png"))
         }
 
         // One run reports EVERYTHING: every shape measured, every comparison logged, every failure
@@ -271,6 +291,23 @@ class HomeScreenPinTest {
             apply?.click(); Thread.sleep(3000); dump(device, outDir, "grid4-applied")
             "5x6 requested (apply=${apply != null})"
         } catch (e: Throwable) { "grid change failed: ${e.javaClass.simpleName} ${e.message}" }
+    }
+
+    /** Adds a stock app's shortcut to the home screen through the app drawer's long-press menu. Best effort: returns a log line. */
+    private fun addToHome(device: UiDevice, label: String): String {
+        return try {
+            device.pressHome(); Thread.sleep(800)
+            // Swipe up opens the One UI app drawer.
+            device.swipe(device.displayWidth / 2, (device.displayHeight * 0.85f).toInt(), device.displayWidth / 2, (device.displayHeight * 0.15f).toInt(), 25)
+            Thread.sleep(1500)
+            val icon = device.findObject(By.desc(label)) ?: device.findObject(By.text(label)) ?: return "app not found in drawer"
+            icon.longClick(); Thread.sleep(1500)
+            val add = device.findObject(By.text("Add to Home")) ?: device.findObject(By.text("Add to home"))
+                ?: device.findObject(By.descContains("Add to Home")) ?: return "no Add to Home entry"
+            add.click(); Thread.sleep(2500)
+            device.pressHome(); Thread.sleep(800)
+            "added"
+        } catch (e: Throwable) { "failed: ${e.javaClass.simpleName} ${e.message}" }
     }
 
     private fun confirmPinSheet(device: UiDevice) {

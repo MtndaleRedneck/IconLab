@@ -157,7 +157,12 @@ class IconWidget : AppWidgetProvider() {
             // 1.2.6: 0.92. On the S22 Ultra (host 190px, stock icons 167px) 0.93 put Square at 176px, one pixel over
             // the gate's tolerance; Square's full-bleed mask measures ~2px wider than the curved shapes at the same
             // vis. 0.92 lands Square ~175 and the rest ~173-174 on that phone and stays ~3px over stock on the S24.
-            val vis = minOf(if (oneUiHome(c)) (cw * 0.92f).toInt() else basePx, cw, ch).coerceAtLeast(8)
+            // S24-class One UI gives a 1x1 widget a much wider cell than the S22 Ultra (~225px vs ~190px
+            // on the gate devices), where 0.92 of the cell renders ~207px against 171px stock icons: visibly
+            // oversized. Stock icons stay ~60dp whatever the cell width, so cap the One UI size at 1.03x the
+            // measured stock size; on narrower cells the 0.92 rule still governs unchanged.
+            val oneUiVis = minOf((cw * 0.92f).toInt(), (basePx * 1.03f).toInt())
+            val vis = minOf(if (oneUiHome(c)) oneUiVis else basePx, cw, ch).coerceAtLeast(8)
             // The label yields. On a short cell (some launchers give a 1x1 widget ~60dp of height) the old
             // "shrink the whole block to fit" loop cut the icon ~21-23% below stock to keep the label - the exact
             // defect the real-device gate measures. Now the label allowance shrinks first and the label drops
