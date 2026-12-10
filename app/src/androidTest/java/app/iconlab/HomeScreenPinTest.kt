@@ -52,7 +52,7 @@ class HomeScreenPinTest {
 
         device.pressHome()
         Thread.sleep(1500)
-        // His phone runs a 5 column x 6 row home grid. Try to switch One UI Home to it through its own settings and log what happened
+        // The test device runs a 5 column x 6 row home grid. Try to switch One UI Home to it through its own settings and log what happened
         // (window dumps in the evidence dir); the run goes on with whatever grid results.
         val gridLog = trySetGrid5x6(device, outDir)
         report.append("grid: $gridLog\n")
