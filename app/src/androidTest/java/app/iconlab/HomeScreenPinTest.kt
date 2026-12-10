@@ -144,7 +144,11 @@ class HomeScreenPinTest {
                             if (label in measured) continue
                             val bb = colorBBox(px, bmp.width, bmp.height, color, region) ?: continue
                             val width = bb[2] - bb[0] + 1
-                            if (width < drawnPx / 2 || width > maxAccept) {
+                            // Upper bound follows the host, not a fixed proxy: One UI on S24-class phones
+                            // renders the pin near 0.88 of a ~250px-wide host (~205px), past the old
+                            // drawnPx-anchored band, which rejected every correct read as "wrong object".
+                            val hostAccept = r.width() * 92 / 100 + maxOf(8, r.width() / 12)
+                            if (width < drawnPx / 2 || width > maxOf(maxAccept, hostAccept)) {
                                 report.append("$label: rejected read ${width}x${bb[3]-bb[1]+1}px (drawn $drawnPx, wrong object or still settling)\n")
                                 continue
                             }
@@ -180,6 +184,8 @@ class HomeScreenPinTest {
             )
             Thread.sleep(1200)
         }
+        // Persist what the scan saw BEFORE asserting, so a failed gate keeps its numbers.
+        File(outDir, "measurements.txt").writeText(report.toString())
         assertTrue("pinned widgets not found on any home screen page", measured.isNotEmpty())
 
         // Stock icons: the launcher labels them, so find a label, take the square region above it
