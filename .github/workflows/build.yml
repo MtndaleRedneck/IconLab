@@ -3,6 +3,7 @@ name: Build
 on:
   push:
     branches: [main]
+    paths-ignore: [docs/og.jpg, docs/readme-icon.png]
   pull_request:
   workflow_dispatch:
 
@@ -14,7 +15,29 @@ permissions:
   contents: read
 
 jobs:
+  # The first push also adds this filter, so check the exact branding-only change.
+  branding-bootstrap:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == 'c2663dbd833456f961873356422cea39bf3bb861'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify branding-only paths
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$BEFORE"
+          test "$(git rev-list --parents -n 1 HEAD | wc -w)" = 2
+          actual=$(git diff --no-renames --name-only "$BEFORE" HEAD | LC_ALL=C sort)
+          expected=$(printf '%s\n' .github/workflows/build.yml docs/og.jpg docs/readme-icon.png)
+          test "$actual" = "$expected"
+
   build:
+    needs: branding-bootstrap
+    if: ${{ !cancelled() && needs.branding-bootstrap.result == 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -49,6 +72,8 @@ jobs:
           if-no-files-found: ignore
 
   emulator:
+    needs: branding-bootstrap
+    if: ${{ !cancelled() && needs.branding-bootstrap.result == 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
