@@ -17,7 +17,7 @@ permissions:
 jobs:
   # The first push also adds this filter, so check the exact branding-only change.
   branding-bootstrap:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == 'c2663dbd833456f961873356422cea39bf3bb861'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '5a01eef3ebe768fed0aa207c993c01c06e5e179d'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
