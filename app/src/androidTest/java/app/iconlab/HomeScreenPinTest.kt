@@ -237,11 +237,19 @@ class HomeScreenPinTest {
         if (stockWidths.size < 2) failures += "fewer than 2 stock launcher icons measured for comparison (${stockWidths.size})"
         if (stockWidths.isNotEmpty()) {
             val stockMedian = stockWidths.sorted()[stockWidths.size / 2]
+            // A full square on One UI's 5-column grid is meant to land under stock (0.89 against 0.99 of the cell), so the
+            // launcher's round corners do not cut it. The corner check above still applies to it.
+            val am = AppWidgetManager.getInstance(ctx)
+            val cellWdp = am.getAppWidgetIds(ComponentName(ctx, IconWidget::class.java)).firstOrNull()
+                ?.let { am.getAppWidgetOptions(it).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) } ?: 0
+            val fiveColumns = cellWdp > 0 && IconWidget.oneUiHome(ctx) &&
+                IconWidget.fiveColumns(minOf(dm.widthPixels, dm.heightPixels) / dm.density, cellWdp)
             for (triple in pins) {
                 val w = widthsByLabel[triple.third] ?: continue
+                val expected = if (fiveColumns && triple.first == IconShape.SQUARE) (stockMedian * 0.89f / 0.99f).toInt() else stockMedian
                 val tol = maxOf(3, (stockMedian * 0.05f).toInt())
-                val line = "${triple.third} is ${w}px vs stock ~${stockMedian}px (tol $tol)"
-                if (kotlin.math.abs(w - stockMedian) <= tol) report.append("OK: $line\n") else failures += line
+                val line = "${triple.third} is ${w}px vs expected ~${expected}px, stock ~${stockMedian}px (tol $tol)"
+                if (kotlin.math.abs(w - expected) <= tol) report.append("OK: $line\n") else failures += line
             }
         }
         // "Update icon" flow, as the app does it (re-save the shaped bitmap, push a fresh view into the live widget), then look again:
