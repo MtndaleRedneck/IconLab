@@ -193,7 +193,6 @@ class IconWidget : AppWidgetProvider() {
             // bitmap 1:1. Measurements behind the numbers are in docs/details.md; HomeScreenPinTest guards them.
             val dm = c.resources.displayMetrics
             val gridWdp = if (portraitWdp > 0) portraitWdp else wdp
-            val cornerFilled = icon.getPixel(icon.width / 25, icon.height / 25) ushr 24 > 8
             val cornerFilled = filledCorners(icon)
             val tight = cornerFilled && oneUiHome(c) && fiveColumns(minOf(dm.widthPixels, dm.heightPixels) / d, gridWdp)
             val oneUiVis = oneUiVis(dm.widthPixels, dm.heightPixels, d, gridWdp, cornerFilled)
@@ -210,10 +209,10 @@ class IconWidget : AppWidgetProvider() {
             // label, the label shrinks to the text's own height first and drops only below that.
             // Only a picture with filled corners needs it: a curved shape already keeps clear of the arc and sits level
             // with the neighbouring icons when it starts higher.
-            // A full square on the 5-column grid sits 2dp lower still: the round corner there reaches further in.
-            val minTop = (if (tightSquare) 9 else if (cornerFilled) 7 else 2) * d
+            // A filled-corner picture on the 5-column grid sits 2dp lower still: the round corner there reaches further in.
+            val minTop = (if (tight) 9 else if (cornerFilled) 7 else 2) * d
             // A curved shape starts higher, so its name takes a little more room to stay level with the other names.
-            val gap = (if (cornerFilled && !tightSquare) 1 else 4) * d
+            val gap = (if (cornerFilled && !tight) 1 else 4) * d
             var labelH = fullLabelH
             if (vis + gap + labelH + minTop > ch) {
                 labelH = ch - vis - gap - minTop

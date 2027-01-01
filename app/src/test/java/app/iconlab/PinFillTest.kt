@@ -8,7 +8,7 @@ class PinFillTest {
     @Test fun fiveColumnCellsTakeABiggerShare() {
         assertEquals(0.89f, IconWidget.oneUiFill(384f, 81), 0f)
         assertEquals(0.99f, IconWidget.oneUiFill(384f, 64), 0f)
-        assertEquals(0.89f, IconWidget.oneUiFill(384f, 64, fullSquare = true), 0f)
+        assertEquals(0.89f, IconWidget.oneUiFill(384f, 64, filledCorners = true), 0f)
     }
 
     /** A redraw while the phone is held sideways must size the pin exactly as an upright one does. */
