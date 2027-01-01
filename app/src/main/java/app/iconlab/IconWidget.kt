@@ -128,7 +128,9 @@ class IconWidget : AppWidgetProvider() {
             val label = prefs(c).getString("wl_$id", "").orEmpty()
             val open = PendingIntent.getActivity(c, id, Intent(c, MainActivity::class.java).setAction(Intent.ACTION_MAIN).putExtra("widget_id", id),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            fun cell(wKey: String, hKey: String) = compose(c, icon, label, opts.getInt(wKey, 0), opts.getInt(hKey, 0))
+            // The home grid is read from the portrait cell for both pictures.
+            val portraitWdp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+            fun cell(wKey: String, hKey: String) = compose(c, icon, label, opts.getInt(wKey, 0), opts.getInt(hKey, 0), portraitWdp)
                 .apply { setOnClickPendingIntent(android.R.id.background, open) }
             // The launcher's cell is narrow and tall in portrait (min width, max height) and wide and short in landscape
             // (max width, min height). Each orientation gets a picture drawn for its own cell.
@@ -145,10 +147,16 @@ class IconWidget : AppWidgetProvider() {
          */
         fun oneUiFill(screenWdp: Float, cellWdp: Int): Float = if (screenWdp / cellWdp > 5.4f) 0.99f else 0.89f
 
+        /** Icon side in pixels on One UI Home. The short screen side is the portrait width however the phone is held. */
+        fun oneUiVis(screenWpx: Int, screenHpx: Int, density: Float, portraitWdp: Int): Int {
+            val cell = (portraitWdp * density).toInt() and 1.inv()
+            return (cell * oneUiFill(minOf(screenWpx, screenHpx) / density, portraitWdp)).toInt()
+        }
+
         /** Whole-cell bitmap in the widget layout. */
-        fun compose(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int): RemoteViews {
+        fun compose(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int, portraitWdp: Int = minWdp): RemoteViews {
             val v = RemoteViews(c.packageName, R.layout.widget)
-            composeBitmap(c, icon, label, minWdp, minHdp)?.let { v.setImageViewBitmap(R.id.img, it) }
+            composeBitmap(c, icon, label, minWdp, minHdp, portraitWdp = portraitWdp)?.let { v.setImageViewBitmap(R.id.img, it) }
             return v
         }
 
@@ -161,7 +169,7 @@ class IconWidget : AppWidgetProvider() {
          * square cleared the arcs: 83px vs 162px stock on a Pixel 9, about half size, exactly the "tiny pins"
          * complaint. A fixed drop below the top arc before that had the same effect. Both rejected.)
          */
-        fun composeBitmap(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int, basePx: Int = launcherIconPx(c)): android.graphics.Bitmap? {
+        fun composeBitmap(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int, basePx: Int = launcherIconPx(c), portraitWdp: Int = minWdp): android.graphics.Bitmap? {
             if (icon == null) return null
             val d = c.resources.displayMetrics.density
             val wdp = if (minWdp > 0) minWdp else 74
@@ -173,7 +181,8 @@ class IconWidget : AppWidgetProvider() {
             // The icon always draws at stock size, bounded only by the cell itself. One UI Home scales the whole widget
             // down, so the icon takes a share of the cell width there (see oneUiFill); stock launchers place the
             // bitmap 1:1. Measurements behind the numbers are in docs/details.md; HomeScreenPinTest guards them.
-            val oneUiVis = (cw * oneUiFill(c.resources.displayMetrics.widthPixels / d, wdp)).toInt()
+            val dm = c.resources.displayMetrics
+            val oneUiVis = oneUiVis(dm.widthPixels, dm.heightPixels, d, if (portraitWdp > 0) portraitWdp else wdp)
             val vis = minOf(if (oneUiHome(c)) oneUiVis else basePx, cw, ch).coerceAtLeast(8)
             // The label yields. On a short cell (some launchers give a 1x1 widget ~60dp of height) the old
             // "shrink the whole block to fit" loop cut the icon ~21-23% below stock to keep the label - the exact
@@ -224,7 +233,9 @@ class IconWidget : AppWidgetProvider() {
          * (15.0%), Galaxy S22 Ultra ~219px on 1440px (15.2%). The platform's launcherLargeIconSize value draws
          * smaller than the launcher's real icons, so this measured factor is used instead.
          */
-        fun launcherIconPx(c: Context): Int = (c.resources.displayMetrics.widthPixels * 0.151f).toInt()
+        fun launcherIconPx(c: Context): Int = c.resources.displayMetrics.let { launcherIconPx(it.widthPixels, it.heightPixels) }
+
+        fun launcherIconPx(screenWpx: Int, screenHpx: Int): Int = (minOf(screenWpx, screenHpx) * 0.151f).toInt()
 
         /** True when the default home launcher is Samsung One UI Home. */
         fun oneUiHome(c: Context): Boolean {
