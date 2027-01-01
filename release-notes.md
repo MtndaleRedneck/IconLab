@@ -1,6 +1,6 @@
 ## Icon Lab 1.2.8
 
-- Pinned icons match the other icons on the 5-column home screen grid, where they came out small.
+- Pinned icons match the other icons on the 5-column home screen grid, where they came out small. Square pins stay a little smaller there so their corners are not cut off.
 - Curved pins sit level with the icons beside them.
 - Pinned icons are drawn correctly for both screen orientations.
 - An update downloaded earlier is never installed in place of a newer one.

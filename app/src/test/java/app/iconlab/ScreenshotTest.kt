@@ -317,4 +317,12 @@ class ScreenshotTest {
         org.junit.Assert.assertTrue("icon not horizontally centered: $x0..$x1 in $cw", Math.abs((x0 + x1 + 1) / 2f - cw / 2f) <= 2f)
         org.junit.Assert.assertTrue("icon overflows the cell: y $y0..$y1 in $ch", y0 >= -1 && y1 <= ch)
     }
+
+    /** Only Square gets the smaller 5-column size; Rounded, whose corners are nearly square, must stay full size. */
+    @Test fun onlySquareCountsAsFullSquare() {
+        val res = paparazzi.context.resources
+        org.junit.Assert.assertTrue(IconWidget.fullSquare(shapedBitmap(res, art(), IconShape.SQUARE, 1f, 1024)))
+        for (shape in listOf(IconShape.ROUNDED, IconShape.CIRCLE, IconShape.SQUIRCLE, IconShape.TEARDROP))
+            org.junit.Assert.assertFalse(shape.name, IconWidget.fullSquare(shapedBitmap(res, art(), shape, 1f, 1024)))
+    }
 }
