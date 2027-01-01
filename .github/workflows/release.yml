@@ -45,7 +45,8 @@ jobs:
           KS="$RUNNER_TEMP/release.keystore"; PW="$RUNNER_TEMP/release.pass"
           trap 'rm -f "$KS" "$PW"' EXIT
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$KS"
-          printf '%s' "$KEYSTORE_PASSWORD" > "$PW"
+          # apksigner reads one line per password option when both name the same file.
+          printf '%s\n%s\n' "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > "$PW"
           V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           ./gradlew --no-daemon --no-build-cache assembleRelease
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$KS" --ks-key-alias iconlab --ks-pass "file:$PW" --key-pass "file:$PW" --out "IconLab-Android-$V.apk" app/build/outputs/apk/release/app-release-unsigned.apk
