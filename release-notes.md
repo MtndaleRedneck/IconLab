@@ -1,6 +1,6 @@
 ## Icon Lab 1.2.7
 
-- Your pictures and settings are no longer copied into Android cloud backup, so picked pictures stay on the phone.
+- Your pictures and settings are no longer copied into Android cloud backup, so picked pictures stay on the phone. This also means settings and pinned pictures do not move over to a new phone.
 - The app opens faster when you have pinned icons.
 - Sending empty feedback now says to write a message first.
 - Newer build parts.

@@ -12,14 +12,16 @@ import java.io.File
 /** Badge-free pin: a 1x1 home-screen widget that shows a pre-shaped bitmap. Tapping it opens the app. */
 class IconWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
-        for (id in ids) {
-            claimPending(c, id)
-            m.updateAppWidget(id, views(c, id))
+        synchronized(LOCK) {
+            for (id in ids) {
+                claimPending(c, id)
+                m.updateAppWidget(id, views(c, id))
+            }
         }
     }
 
     override fun onDeleted(c: Context, ids: IntArray) {
-        for (id in ids) { file(c, id).delete(); src(c, id).delete(); prefs(c).edit().remove("wl_$id").remove("ws_$id").apply() }
+        synchronized(LOCK) { for (id in ids) { file(c, id).delete(); src(c, id).delete(); prefs(c).edit().remove("wl_$id").remove("ws_$id").apply() } }
     }
 
     companion object {
@@ -80,14 +82,21 @@ class IconWidget : AppWidgetProvider() {
             if (sf.exists()) {
                 val s = BitmapFactory.decodeFile(sf.path) ?: return false
                 return runCatching {
-                    java.io.FileOutputStream(f).use { shapedBitmap(c.resources, s, shape, 1f, 1024).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                    replacePng(f, shapedBitmap(c.resources, s, shape, 1f, 1024))
                 }.isSuccess
             } else if (f.exists()) {
                 val old = BitmapFactory.decodeFile(f.path) ?: return false
                 val t = trim(old)
-                if (t !== old) return runCatching { java.io.FileOutputStream(f).use { t.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }.isSuccess
+                if (t !== old) return runCatching { replacePng(f, t) }.isSuccess
             }
             return true
+        }
+
+        /** Writes beside the file and then renames, so a pin's only copy is never left half written. */
+        private fun replacePng(f: File, b: android.graphics.Bitmap) {
+            val tmp = File(f.path + ".tmp")
+            java.io.FileOutputStream(tmp).use { check(b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
+            check(tmp.renameTo(f))
         }
 
         /** Side of the icon bitmap handed to the pin preview (192px = 147 KB, far under the Binder limit for RemoteViews). */

@@ -33,7 +33,7 @@ jobs:
       - name: Install build-tools
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" >/dev/null
       - name: Unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: ./gradlew --no-daemon --no-build-cache testDebugUnitTest
       - name: Build and sign
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
@@ -47,7 +47,7 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$KS"
           printf '%s' "$KEYSTORE_PASSWORD" > "$PW"
           V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
-          ./gradlew --no-daemon assembleRelease
+          ./gradlew --no-daemon --no-build-cache assembleRelease
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$KS" --ks-key-alias iconlab --ks-pass "file:$PW" --key-pass "file:$PW" --out "IconLab-Android-$V.apk" app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Verify release signer
         run: |
