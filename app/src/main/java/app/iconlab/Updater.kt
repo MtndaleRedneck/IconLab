@@ -124,13 +124,15 @@ object Updater {
     fun currentVersion(ctx: Context): String = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
 
     fun updateDir(ctx: Context) = File(ctx.cacheDir, "updates")
+    /** One file per version, so a download left from an earlier offer is never installed in place of this one. */
+    fun apkFile(ctx: Context, info: UpdateInfo) = File(updateDir(ctx), "IconLab-${info.versionName}.apk")
     fun clean(ctx: Context) { updateDir(ctx).listFiles()?.forEach { it.delete() } }
 
     /** Downloads the APK, following only HTTPS redirects inside github.com and githubusercontent.com. Throws [Failure]. */
     fun download(ctx: Context, info: UpdateInfo, progress: (Float) -> Unit, cancelled: () -> Boolean): File {
         clean(ctx)
         val dir = updateDir(ctx); dir.mkdirs()
-        val out = File(dir, "IconLab-update.apk")
+        val out = apkFile(ctx, info)
         try {
             var url = info.apkUrl
             var conn: HttpURLConnection? = null

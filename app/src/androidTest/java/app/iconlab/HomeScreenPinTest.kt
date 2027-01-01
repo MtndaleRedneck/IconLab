@@ -285,7 +285,7 @@ class HomeScreenPinTest {
         return try {
             device.pressHome(); Thread.sleep(1000)
             // Long press on an empty spot of the home screen opens the One UI edit menu.
-            device.swipe(device.displayWidth / 2, (device.displayHeight * 0.52f).toInt(), device.displayWidth / 2, (device.displayHeight * 0.52f).toInt(), 220)
+            device.swipe(device.displayWidth / 2, (device.displayHeight * 0.20f).toInt(), device.displayWidth / 2, (device.displayHeight * 0.20f).toInt(), 220)
             Thread.sleep(1500); dump(device, outDir, "grid1-editmenu")
             val settings = device.findObject(By.text("Settings")) ?: return "no Settings entry in the edit menu"
             settings.click(); Thread.sleep(2000); dump(device, outDir, "grid2-homesettings")

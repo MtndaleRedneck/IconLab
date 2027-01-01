@@ -63,7 +63,7 @@ fun UpdateHost() {
         updateJob = scope.launch {
             try {
                 val f = withContext(Dispatchers.IO) {
-                    val existing = File(Updater.updateDir(context), "IconLab-update.apk")
+                    val existing = Updater.apkFile(context, info)
                     if (existing.exists()) {
                         try { Updater.verify(context, existing); return@withContext existing } catch (e: Exception) { existing.delete() }
                     }

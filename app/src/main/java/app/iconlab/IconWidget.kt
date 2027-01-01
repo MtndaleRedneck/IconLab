@@ -93,7 +93,7 @@ class IconWidget : AppWidgetProvider() {
         }
 
         /** Writes beside the file and then renames, so a pin's only copy is never left half written. */
-        private fun replacePng(f: File, b: android.graphics.Bitmap) {
+        fun replacePng(f: File, b: android.graphics.Bitmap) {
             val tmp = File(f.path + ".tmp")
             java.io.FileOutputStream(tmp).use { check(b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
             check(tmp.renameTo(f))
@@ -125,13 +125,25 @@ class IconWidget : AppWidgetProvider() {
             // Never trim() here: the saved bitmap is already a full-bleed cut (recut handles legacy padding once per version).
             val icon = if (f.exists()) BitmapFactory.decodeFile(f.path) else null
             val opts = AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
-            val v = compose(c, icon, prefs(c).getString("wl_$id", "").orEmpty(),
-                opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0), opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0))
+            val label = prefs(c).getString("wl_$id", "").orEmpty()
             val open = PendingIntent.getActivity(c, id, Intent(c, MainActivity::class.java).setAction(Intent.ACTION_MAIN).putExtra("widget_id", id),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            v.setOnClickPendingIntent(android.R.id.background, open)
-            return v
+            fun cell(wKey: String, hKey: String) = compose(c, icon, label, opts.getInt(wKey, 0), opts.getInt(hKey, 0))
+                .apply { setOnClickPendingIntent(android.R.id.background, open) }
+            // The launcher's cell is narrow and tall in portrait (min width, max height) and wide and short in landscape
+            // (max width, min height). Each orientation gets a picture drawn for its own cell.
+            return RemoteViews(
+                cell(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
+                cell(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT),
+            )
         }
+
+        /**
+         * How much of the cell width a pin's icon takes on One UI Home. One UI shrinks the widget to about 84% of what it
+         * reports, and shrinks its own icons less than the cells when the grid gets a column more, so the narrow 5-column
+         * cell needs a bigger share to match. [screenWdp] over [cellWdp] tells the two grids apart.
+         */
+        fun oneUiFill(screenWdp: Float, cellWdp: Int): Float = if (screenWdp / cellWdp > 5.4f) 0.99f else 0.89f
 
         /** Whole-cell bitmap in the widget layout. */
         fun compose(c: Context, icon: android.graphics.Bitmap?, label: String, minWdp: Int, minHdp: Int): RemoteViews {
@@ -157,12 +169,11 @@ class IconWidget : AppWidgetProvider() {
             // The canvas is exactly the cell the launcher gave the widget (no inflation, so nothing overflows into the corner clip).
             val cw = ((wdp * d).toInt() and 1.inv()).coerceAtLeast(2)
             val ch = ((hdp * d).toInt() and 1.inv()).coerceAtLeast(2)
-            val gap = 1 * d
             val fullLabelH = if (label.isBlank()) 0f else 14 * d
-            // The icon always draws at stock size, bounded only by the cell itself. One UI Home fits the whole cell
-            // bitmap into a narrower host, so the icon is 0.88 of the cell width there; stock launchers place the
-            // bitmap 1:1. Measurements behind the number are in docs/details.md; HomeScreenPinTest guards it.
-            val oneUiVis = (cw * 0.88f).toInt()
+            // The icon always draws at stock size, bounded only by the cell itself. One UI Home scales the whole widget
+            // down, so the icon takes a share of the cell width there (see oneUiFill); stock launchers place the
+            // bitmap 1:1. Measurements behind the numbers are in docs/details.md; HomeScreenPinTest guards them.
+            val oneUiVis = (cw * oneUiFill(c.resources.displayMetrics.widthPixels / d, wdp)).toInt()
             val vis = minOf(if (oneUiHome(c)) oneUiVis else basePx, cw, ch).coerceAtLeast(8)
             // The label yields. On a short cell (some launchers give a 1x1 widget ~60dp of height) the old
             // "shrink the whole block to fit" loop cut the icon ~21-23% below stock to keep the label - the exact
@@ -174,7 +185,12 @@ class IconWidget : AppWidgetProvider() {
             // clearance, 150px vs 173px at 5dp - still over the gate's 10% span loss). 7dp clears the arc far
             // enough on that phone. When the cell cannot give the icon its size, this clearance and a whole
             // label, the label shrinks to the text's own height first and drops only below that.
-            val minTop = 7 * d
+            // Only a picture with filled corners needs it: a curved shape already keeps clear of the arc and sits level
+            // with the neighbouring icons when it starts higher.
+            val cornerFilled = icon.getPixel(icon.width / 25, icon.height / 25) ushr 24 > 8
+            val minTop = (if (cornerFilled) 7 else 2) * d
+            // A curved shape starts higher, so its name takes a little more room to stay level with the other names.
+            val gap = (if (cornerFilled) 1 else 4) * d
             var labelH = fullLabelH
             if (vis + gap + labelH + minTop > ch) {
                 labelH = ch - vis - gap - minTop

@@ -237,15 +237,18 @@ class MainActivity : ComponentActivity(), Actions {
     /** Shaped square (shape fills the bitmap): the same cut as the in-app preview, so the pinned icon matches it exactly. */
     private fun shaped(px: Int, src: Bitmap = ui.image!!): Bitmap = shapedBitmap(resources, src, ui.shape, ui.zoom, px)
 
-    private fun save(bm: Bitmap, f: File) = FileOutputStream(f).use { bm.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    private fun save(bm: Bitmap, f: File) = IconWidget.replacePng(f, bm)
     private fun thumbFile(id: String) = File(filesDir, "thumb_$id.png")
 
     private fun pinWidget() {
         val m = getSystemService(AppWidgetManager::class.java)
         if (!m.isRequestPinAppWidgetSupported) { ui = ui.copy(status = "This launcher can't pin widgets."); return }
         val pinned = shaped(1024)
-        save(pinned, IconWidget.pending(this))
-        save(IconWidget.downscale(ui.image!!, minOf(ui.image!!.width, 1536)), IconWidget.pendingSrc(this))
+        // Under the widget lock, so a widget callback never claims a picture from one pin and a source from another.
+        synchronized(IconWidget.LOCK) {
+            save(pinned, IconWidget.pending(this))
+            save(IconWidget.downscale(ui.image!!, minOf(ui.image!!.width, 1536)), IconWidget.pendingSrc(this))
+        }
         // Small real-view preview (icon + name): no giant bitmap, so the launcher's sheet shows the picture
         // instead of falling back to a white box.
         val preview = IconWidget.widgetPreview(this, pinned, ui.name)
