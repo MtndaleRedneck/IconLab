@@ -23,6 +23,9 @@ class IconWidget : AppWidgetProvider() {
     }
 
     companion object {
+        /** Guards the saved pin bitmaps between the background refresh and an edit. */
+        val LOCK = Any()
+
         /** Halve step by step (each step is a clean 2x average), then one final step, so fine texture survives a big shrink. */
         fun downscale(src: android.graphics.Bitmap, target: Int): android.graphics.Bitmap {
             var b = src
@@ -58,7 +61,8 @@ class IconWidget : AppWidgetProvider() {
                 val ps = pendingSrc(c)
                 if (ps.exists()) { ps.copyTo(src(c, id), overwrite = true); ps.delete() }
                 prefs(c).edit().putString("wl_$id", prefs(c).getString("pending_label", "") ?: "")
-                    .putString("ws_$id", prefs(c).getString("pending_shape", "") ?: "").apply()
+                    .putString("ws_$id", prefs(c).getString("pending_shape", "") ?: "")
+                    .remove("pending_label").remove("pending_shape").apply()
             }
         }
 
@@ -146,24 +150,9 @@ class IconWidget : AppWidgetProvider() {
             val ch = ((hdp * d).toInt() and 1.inv()).coerceAtLeast(2)
             val gap = 1 * d
             val fullLabelH = if (label.isBlank()) 0f else 14 * d
-            // The icon is the product: it always draws at stock size, bounded only by the cell itself.
-            // One UI Home draws stock icons at ~90% of the widget host's true width and scales the
-            // widget view down to fit its cell (measured on a Galaxy S24: cell bitmap 228px -> host
-            // 190px, stock icon 171px = 0.9 * host width). Sizing the icon to 90% of the cell bitmap
-            // makes the launcher's own fit land it at exactly stock size. Stock launchers (AOSP,
-            // Pixel) place the cell bitmap 1:1, so keep the measured stock pixel size there.
-            // 1.2.5: 0.93, between the S24 gate numbers (0.90 = stock) and a later recording on a phone where the pin
-            // read ~7% under its neighbours; both stay inside the gate's 5% tolerance.
-            // 1.2.6: 0.92. On the S22 Ultra (host 190px, stock icons 167px) 0.93 put Square at 176px, one pixel over
-            // the gate's tolerance; Square's full-bleed mask measures ~2px wider than the curved shapes at the same
-            // vis. 0.92 lands Square ~175 and the rest ~173-174 on that phone and stays ~3px over stock on the S24.
-            // S24-class One UI gives a 1x1 widget a much wider cell than the S22 Ultra (~251px bitmap vs
-            // ~190px on the gate devices) and fits that whole-cell bitmap into its real host at ~0.87-0.89,
-            // not ~0.98 like the S22 Ultra. Measured on the real S24 home screen: 0.92 rendered the pins at
-            // 202-206px against stock anchors Gallery 166 / YouTube 191 / Maps 191 (median 191) - +7-9%,
-            // outside the 5% gate. 0.88 lands ~196px there and ~165px on the S22 Ultra (stock 167): both
-            // inside tolerance. (A 1.03x cap on the 0.151*width proxy was also tried: it clamped to 167px,
-            // which fit to 139px - visibly undersized. Neither proxy survives both phones; 0.88 does.)
+            // The icon always draws at stock size, bounded only by the cell itself. One UI Home fits the whole cell
+            // bitmap into a narrower host, so the icon is 0.88 of the cell width there; stock launchers place the
+            // bitmap 1:1. Measurements behind the number are in docs/details.md; HomeScreenPinTest guards it.
             val oneUiVis = (cw * 0.88f).toInt()
             val vis = minOf(if (oneUiHome(c)) oneUiVis else basePx, cw, ch).coerceAtLeast(8)
             // The label yields. On a short cell (some launchers give a 1x1 widget ~60dp of height) the old

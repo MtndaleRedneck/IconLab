@@ -32,4 +32,8 @@ Java 21 and the Android SDK are required. CI also runs an emulator test (`script
 - The pinned icon is a 1x1 widget, not a true shortcut: Android offers no API to put a custom picture on the home screen as a real icon. Launchers that block widget pinning are not supported.
 - The add-to-home dialog is drawn by the launcher, not the app, so its look varies by phone. On launchers that pin silently there is no preview dialog.
 - The widget preview shown in that dialog is only sent on Android 15 (API 35) and up; older versions fall back to the launcher's default preview.
-- Pins saved before 1.1.1 show padding again until re-pinned.
+- Pins from older versions are redrawn once after each app update.
+
+## Pin sizing measurements
+
+One UI Home scales the whole widget cell into its host, so the icon is 0.88 of the cell width there. Higher factors (0.92, 0.93) drew outside the 5% size tolerance against stock icons on newer One UI phones. The 7dp top clearance keeps the launcher's rounded host corners from cutting square pins. The icon never shrinks to clear the corner arcs, which made pins about half size on stock launchers.

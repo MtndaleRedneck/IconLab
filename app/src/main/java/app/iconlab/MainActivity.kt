@@ -40,21 +40,7 @@ class MainActivity : ComponentActivity(), Actions {
         ui = ui.copy(name = "", launcherIconDp = visiblePx() / resources.displayMetrics.density, version = Updater.currentVersion(this))
         Feel.vibrate = getSharedPreferences("ui", MODE_PRIVATE).getBoolean("vibrate", true)
         getSharedPreferences("ui", MODE_PRIVATE).getInt("accent", 0).takeIf { it != 0 }?.let { C.picked = androidx.compose.ui.graphics.Color(it) }
-        // Re-draw existing widgets with the current sizing so old pins pick up fixes. A pin keeps the cut and
-        // padding of the version that made it, so once per app version every pin is re-cut from its saved source
-        // (or trimmed of legacy padding): same position, same clean edges, whatever version pinned it.
-        try {
-            val am = getSystemService(AppWidgetManager::class.java)
-            val ids = am.getAppWidgetIds(ComponentName(this, IconWidget::class.java))
-            val recutKey = "recut_" + Updater.currentVersion(this)
-            if (!prefs().getBoolean(recutKey, false)) {
-                var allRecut = true
-                for (id in ids) allRecut = IconWidget.recut(this, id) and allRecut
-                // The flag only sticks when every pin came out current: a failed re-cut retries on the next launch.
-                if (allRecut) prefs().edit().putBoolean(recutKey, true).apply()
-            }
-            for (id in ids) am.updateAppWidget(id, IconWidget.views(this, id))
-        } catch (e: Exception) { }
+        refreshPins()
         handle(intent)
         if (b != null) {
             // Restore the in-progress session after a configuration change (rotation).
@@ -81,6 +67,31 @@ class MainActivity : ComponentActivity(), Actions {
                 UpdateHost()
             }
         }
+    }
+
+    /**
+     * Redraws existing pins so old ones pick up sizing fixes, off the main thread so it never delays the first frame.
+     * A pin keeps the cut and padding of the version that made it, so once per app version every pin is re-cut from
+     * its saved source (or trimmed of legacy padding): same position, same clean edges, whatever version pinned it.
+     */
+    private fun refreshPins() {
+        val app = applicationContext
+        val version = Updater.currentVersion(this)
+        Thread {
+            try {
+                val am = app.getSystemService(AppWidgetManager::class.java)
+                val ids = am.getAppWidgetIds(ComponentName(app, IconWidget::class.java))
+                val recutKey = "recut_$version"
+                val prefs = IconWidget.prefs(app)
+                if (!prefs.getBoolean(recutKey, false)) {
+                    var allRecut = true
+                    for (id in ids) allRecut = synchronized(IconWidget.LOCK) { IconWidget.recut(app, id) } and allRecut
+                    // The flag only sticks when every pin came out current: a failed re-cut retries on the next launch.
+                    if (allRecut) prefs.edit().putBoolean(recutKey, true).apply()
+                }
+                for (id in ids) synchronized(IconWidget.LOCK) { am.updateAppWidget(id, IconWidget.views(app, id)) }
+            } catch (e: Exception) { android.util.Log.w("IconLab", "pin refresh failed", e) }
+        }.start()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -164,7 +175,7 @@ class MainActivity : ComponentActivity(), Actions {
     override fun back() { ui = ui.copy(page = if (ui.page == Page.FEEDBACK) Page.SETTINGS else Page.MAIN) }
     override fun setFeedbackText(t: String) { ui = ui.copy(feedbackText = t.take(3000)) }
     override fun sendFeedback() {
-        if (ui.feedbackText.isBlank()) return
+        if (ui.feedbackText.isBlank()) { Toast.makeText(this, "Write your message first.", Toast.LENGTH_SHORT).show(); return }
         openLink(Feedback.githubUrl(ui.feedbackText, Feedback.context(ui.version, this)))
     }
     override fun setAccent(c: androidx.compose.ui.graphics.Color) {
@@ -253,11 +264,13 @@ class MainActivity : ComponentActivity(), Actions {
 
     private fun updateWidget(id: Int) {
         val base = ui.image ?: ui.editThumb
-        if (base != null) save(shaped(1024, base), IconWidget.file(this, id))
-        if (ui.image != null) save(IconWidget.downscale(ui.image!!, minOf(ui.image!!.width, 1536)), IconWidget.src(this, id))
-        prefs().edit().putString("ws_$id", savedNameOf(ui.shape)).apply()
-        prefs().edit().putString("wl_$id", ui.name).apply()
-        getSystemService(AppWidgetManager::class.java).updateAppWidget(id, IconWidget.views(this, id))
+        synchronized(IconWidget.LOCK) {
+            if (base != null) save(shaped(1024, base), IconWidget.file(this, id))
+            if (ui.image != null) save(IconWidget.downscale(ui.image!!, minOf(ui.image!!.width, 1536)), IconWidget.src(this, id))
+            prefs().edit().putString("ws_$id", savedNameOf(ui.shape)).apply()
+            prefs().edit().putString("wl_$id", ui.name).apply()
+            getSystemService(AppWidgetManager::class.java).updateAppWidget(id, IconWidget.views(this, id))
+        }
         ui = ui.copy(status = "Icon updated.", editThumb = base, image = null, blurTick = ui.blurTick + 1)
     }
 }

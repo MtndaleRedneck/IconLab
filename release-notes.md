@@ -1,3 +1,10 @@
+## Icon Lab 1.2.7
+
+- Your pictures and settings are no longer copied into Android cloud backup, so picked pictures stay on the phone.
+- The app opens faster when you have pinned icons.
+- Sending empty feedback now says to write a message first.
+- Newer build parts.
+
 ## Icon Lab 1.2.6
 
 - Square and Rounded pins keep their own top corners on the home screen: the launcher no longer cuts them off, after updating an icon too.
