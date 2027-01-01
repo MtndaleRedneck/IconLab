@@ -147,20 +147,20 @@ class IconWidget : AppWidgetProvider() {
          */
         fun fiveColumns(screenWdp: Float, cellWdp: Int): Boolean = screenWdp / cellWdp > 5.4f
 
-        /** True only for a picture that reaches into its very corners (Square). Rounded's corner arc leaves this spot empty. */
-        fun fullSquare(icon: android.graphics.Bitmap): Boolean = icon.getPixel(icon.width / 100, icon.height / 100) ushr 24 > 8
+        /** True for a picture that reaches into its corners (Square, and Rounded with its small radius). */
+        fun filledCorners(icon: android.graphics.Bitmap): Boolean = icon.getPixel(icon.width / 25, icon.height / 25) ushr 24 > 8
 
         /**
-         * A full square keeps the smaller share on 5 columns too, so it lands a little under the stock size there:
-         * at full size the launcher's round host corners visibly cut its top corners.
+         * A picture with filled corners keeps the smaller share on 5 columns too, so it lands a little under the stock
+         * size there: at full size the launcher's round host corners visibly cut its top corners.
          */
-        fun oneUiFill(screenWdp: Float, cellWdp: Int, fullSquare: Boolean = false): Float =
-            if (fiveColumns(screenWdp, cellWdp) && !fullSquare) 0.99f else 0.89f
+        fun oneUiFill(screenWdp: Float, cellWdp: Int, filledCorners: Boolean = false): Float =
+            if (fiveColumns(screenWdp, cellWdp) && !filledCorners) 0.99f else 0.89f
 
         /** Icon side in pixels on One UI Home. The short screen side is the portrait width however the phone is held. */
-        fun oneUiVis(screenWpx: Int, screenHpx: Int, density: Float, portraitWdp: Int, fullSquare: Boolean = false): Int {
+        fun oneUiVis(screenWpx: Int, screenHpx: Int, density: Float, portraitWdp: Int, filledCorners: Boolean = false): Int {
             val cell = (portraitWdp * density).toInt() and 1.inv()
-            return (cell * oneUiFill(minOf(screenWpx, screenHpx) / density, portraitWdp, fullSquare)).toInt()
+            return (cell * oneUiFill(minOf(screenWpx, screenHpx) / density, portraitWdp, filledCorners)).toInt()
         }
 
         /** Whole-cell bitmap in the widget layout. */
@@ -194,9 +194,9 @@ class IconWidget : AppWidgetProvider() {
             val dm = c.resources.displayMetrics
             val gridWdp = if (portraitWdp > 0) portraitWdp else wdp
             val cornerFilled = icon.getPixel(icon.width / 25, icon.height / 25) ushr 24 > 8
-            val square = fullSquare(icon)
-            val tightSquare = square && oneUiHome(c) && fiveColumns(minOf(dm.widthPixels, dm.heightPixels) / d, gridWdp)
-            val oneUiVis = oneUiVis(dm.widthPixels, dm.heightPixels, d, gridWdp, square)
+            val cornerFilled = filledCorners(icon)
+            val tight = cornerFilled && oneUiHome(c) && fiveColumns(minOf(dm.widthPixels, dm.heightPixels) / d, gridWdp)
+            val oneUiVis = oneUiVis(dm.widthPixels, dm.heightPixels, d, gridWdp, cornerFilled)
             val vis = minOf(if (oneUiHome(c)) oneUiVis else basePx, cw, ch).coerceAtLeast(8)
             // The label yields. On a short cell (some launchers give a 1x1 widget ~60dp of height) the old
             // "shrink the whole block to fit" loop cut the icon ~21-23% below stock to keep the label - the exact
