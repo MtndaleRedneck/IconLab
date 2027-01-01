@@ -145,12 +145,16 @@ class IconWidget : AppWidgetProvider() {
          * reports, and shrinks its own icons less than the cells when the grid gets a column more, so the narrow 5-column
          * cell needs a bigger share to match. [screenWdp] over [cellWdp] tells the two grids apart.
          */
-        fun oneUiFill(screenWdp: Float, cellWdp: Int): Float = if (screenWdp / cellWdp > 5.4f) 0.99f else 0.89f
+        fun fiveColumns(screenWdp: Float, cellWdp: Int): Boolean = screenWdp / cellWdp > 5.4f
+
+        /** A picture with filled corners keeps the smaller share on 5 columns too, or the launcher's round corners cut it. */
+        fun oneUiFill(screenWdp: Float, cellWdp: Int, cornerFilled: Boolean = false): Float =
+            if (fiveColumns(screenWdp, cellWdp) && !cornerFilled) 0.99f else 0.89f
 
         /** Icon side in pixels on One UI Home. The short screen side is the portrait width however the phone is held. */
-        fun oneUiVis(screenWpx: Int, screenHpx: Int, density: Float, portraitWdp: Int): Int {
+        fun oneUiVis(screenWpx: Int, screenHpx: Int, density: Float, portraitWdp: Int, cornerFilled: Boolean = false): Int {
             val cell = (portraitWdp * density).toInt() and 1.inv()
-            return (cell * oneUiFill(minOf(screenWpx, screenHpx) / density, portraitWdp)).toInt()
+            return (cell * oneUiFill(minOf(screenWpx, screenHpx) / density, portraitWdp, cornerFilled)).toInt()
         }
 
         /** Whole-cell bitmap in the widget layout. */
@@ -182,7 +186,10 @@ class IconWidget : AppWidgetProvider() {
             // down, so the icon takes a share of the cell width there (see oneUiFill); stock launchers place the
             // bitmap 1:1. Measurements behind the numbers are in docs/details.md; HomeScreenPinTest guards them.
             val dm = c.resources.displayMetrics
-            val oneUiVis = oneUiVis(dm.widthPixels, dm.heightPixels, d, if (portraitWdp > 0) portraitWdp else wdp)
+            val gridWdp = if (portraitWdp > 0) portraitWdp else wdp
+            val cornerFilled = icon.getPixel(icon.width / 25, icon.height / 25) ushr 24 > 8
+            val tightSquare = cornerFilled && oneUiHome(c) && fiveColumns(minOf(dm.widthPixels, dm.heightPixels) / d, gridWdp)
+            val oneUiVis = oneUiVis(dm.widthPixels, dm.heightPixels, d, gridWdp, cornerFilled)
             val vis = minOf(if (oneUiHome(c)) oneUiVis else basePx, cw, ch).coerceAtLeast(8)
             // The label yields. On a short cell (some launchers give a 1x1 widget ~60dp of height) the old
             // "shrink the whole block to fit" loop cut the icon ~21-23% below stock to keep the label - the exact
@@ -196,10 +203,10 @@ class IconWidget : AppWidgetProvider() {
             // label, the label shrinks to the text's own height first and drops only below that.
             // Only a picture with filled corners needs it: a curved shape already keeps clear of the arc and sits level
             // with the neighbouring icons when it starts higher.
-            val cornerFilled = icon.getPixel(icon.width / 25, icon.height / 25) ushr 24 > 8
-            val minTop = (if (cornerFilled) 7 else 2) * d
+            // A full square on the 5-column grid sits 2dp lower still: the round corner there reaches further in.
+            val minTop = (if (tightSquare) 9 else if (cornerFilled) 7 else 2) * d
             // A curved shape starts higher, so its name takes a little more room to stay level with the other names.
-            val gap = (if (cornerFilled) 1 else 4) * d
+            val gap = (if (cornerFilled && !tightSquare) 1 else 4) * d
             var labelH = fullLabelH
             if (vis + gap + labelH + minTop > ch) {
                 labelH = ch - vis - gap - minTop
